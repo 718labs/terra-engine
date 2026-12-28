@@ -16,6 +16,13 @@ export function createHud(root) {
       <button class="terra-map-btn" type="button" aria-label="Open field map (M)">🗺 Map</button>
       <button class="terra-help-btn" type="button" aria-label="How to play — controls help">?</button>
       <button class="terra-mute-btn" type="button" aria-label="Toggle sound">🔊</button>
+      <button class="terra-fs-btn" type="button" aria-label="Full screen — hide browser bars">⛶ Full screen</button>
+      <div class="terra-install" hidden role="dialog" aria-label="Play full screen">
+        <button class="terra-view-close" type="button" data-close="install" aria-label="Close full-screen help">✕ Close</button>
+        <h2>Play full screen</h2>
+        <div class="terra-install-body"></div>
+        <button type="button" class="terra-panel-close terra-install-ok">Got it</button>
+      </div>
       <button class="terra-lamp" type="button" aria-pressed="false" aria-label="Toggle lamp (L)">Lamp</button>
       <div class="terra-actions">
         <button class="terra-act terra-interact" type="button" hidden>Use</button>
@@ -53,6 +60,7 @@ export function createHud(root) {
         <li><b>Map</b> — tap Map (top right) or press M. The arrow is you; named places appear as you discover them. No animal dots — follow track sign, rumbles, and the binoculars.</li>
         <li><b>Finding Triceratops</b> — fresh three-toed tracks lead northeast from where you started. They graze in the morning, drink at noon, rest in shade at dusk. More groups and lone adults live across the valley.</li>
         <li><b>Sound</b> — starts on your first tap: footsteps, wind, birds, water, cave echo, dinosaur calls. Tap 🔊 to mute. Dinosaur voices are inference — closed-mouth booms like living archosaurs, not movie roars.</li>
+        <li><b>Full screen</b> — tap ⛶ Full screen (top left) to hide the browser's address bar and tabs. On iPhone, Safari can't do that from a web page — add Hell Creek to your Home Screen instead (Share → Add to Home Screen) and open it from the icon: no bars at all.</li>
         <li><b>This help</b> — tap the ? button any time</li>
       </ul>
       <h2>Your gear</h2>
@@ -67,6 +75,7 @@ export function createHud(root) {
       <button type="button" class="terra-panel-close terra-customize-open">Customize your explorer</button>
       <button type="button" class="terra-panel-close terra-controls-ok">Got it — start exploring</button>
       <button type="button" class="terra-panel-close terra-tips-replay">Replay quick tips</button>
+      <label class="terra-autohide-row"><input type="checkbox" class="terra-autohide"> Auto-hide HUD — buttons fade while you explore, tap anywhere to bring them back</label>
     </div>
     <div class="terra-map" hidden role="dialog" aria-label="Field map">
       <button class="terra-view-close" type="button" data-close="map" aria-label="Close map">✕ Close</button>
@@ -93,6 +102,7 @@ export function createHud(root) {
     if (id === "journal") closePanel(".terra-journal");
     if (id === "inventory") closePanel(".terra-inventory");
     if (id === "controls") q(".terra-controls").hidden = true;
+    if (id === "install") q(".terra-install").hidden = true;
     if (id === "map") q(".terra-map").hidden = true;
     if (id === "customizer") { q(".terra-customizer").hidden = true; q(".terra-cust-stage").hidden = true; }
   };
@@ -358,6 +368,88 @@ export function createHud(root) {
     q(".terra-mute-btn").textContent = m ? "🔇" : "🔊";
     q(".terra-mute-btn").setAttribute("aria-pressed", m ? "true" : "false");
   });
+
+  // --- Full screen (Dec 28 playtest: browser chrome eats landscape height) ---
+  // Desktop/Android: Fullscreen API + landscape lock. iPhone Safari has no
+  // element fullscreen, so there the button explains Add to Home Screen,
+  // which launches standalone with no URL bar or tabs. Already-installed
+  // (standalone) launches hide the button — nothing left to hide.
+  const fsBtn = q(".terra-fs-btn"), installBox = q(".terra-install");
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  let installPrompt = null;
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; });
+  const showInstallHelp = () => {
+    q(".terra-install-body").innerHTML = isIOS
+      ? `<p>iPhone Safari won't let a web page hide its address bar and tabs — but the installed app has none.</p>
+         <ol><li>Tap Safari's <b>Share</b> button (square with an arrow).</li>
+         <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+         <li>Open <b>Hell Creek</b> from its Home Screen icon.</li></ol>
+         <p>It plays full-screen in landscape, works offline, and your journal and progress stay on this device.</p>`
+      : `<p>Full screen didn't start here. Installing Hell Creek removes the browser bars entirely:</p>
+         <ol><li>Open the browser menu (⋮).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
+         <li>Open <b>Hell Creek</b> from its icon.</li></ol>
+         <p>It plays full-screen in landscape and works offline.</p>` +
+        (installPrompt ? `<button type="button" class="terra-panel-close terra-install-now">Install Hell Creek</button>` : "");
+    installBox.hidden = false;
+    q(".terra-install-now")?.addEventListener("click", async () => {
+      installPrompt?.prompt(); await installPrompt?.userChoice.catch(() => {});
+      installPrompt = null; installBox.hidden = true;
+    });
+  };
+  const syncFsBtn = () => {
+    const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.textContent = on ? "⛶ Exit full screen" : "⛶ Full screen";
+    fsBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  };
+  if (standalone) fsBtn.hidden = true;
+  else fsBtn.addEventListener("click", async () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      try { await (document.exitFullscreen?.() || document.webkitExitFullscreen?.()); } catch {}
+      return;
+    }
+    if (!fsSupported) { showInstallHelp(); return; }
+    try {
+      const el = document.documentElement;
+      await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }).catch(() => el.requestFullscreen())
+                                  : el.webkitRequestFullscreen());
+      try { await screen.orientation?.lock?.("landscape"); } catch {}
+    } catch { showInstallHelp(); }
+  });
+  document.addEventListener("fullscreenchange", syncFsBtn);
+  document.addEventListener("webkitfullscreenchange", syncFsBtn);
+  q(".terra-install-ok").addEventListener("click", () => installBox.hidden = true);
+  hud.showInstallHelp = showInstallHelp;
+  hud.isStandalone = standalone;
+
+  // --- Auto-hide HUD: chrome fades after a few idle seconds, any touch wakes
+  // it. Panels, map, tips and prompts never fade. Toggle lives in help (?). ---
+  const autohideBox = q(".terra-autohide");
+  let autohide = true, idleTimer = null;
+  try { autohide = localStorage.getItem("terra-hud-autohide") !== "0"; } catch {}
+  autohideBox.checked = autohide;
+  const wakeHud = () => {
+    root.classList.remove("terra-hud-idle");
+    clearTimeout(idleTimer);
+    if (!autohide) return;
+    idleTimer = setTimeout(() => {
+      const busy = [".terra-controls", ".terra-map", ".terra-inventory", ".terra-journal",
+        ".terra-customizer", ".terra-tip", ".terra-install"]
+        .some(sel => !q(sel).hidden);
+      if (!busy) root.classList.add("terra-hud-idle");
+      else wakeHud();
+    }, 7000);
+  };
+  autohideBox.addEventListener("change", () => {
+    autohide = autohideBox.checked;
+    try { localStorage.setItem("terra-hud-autohide", autohide ? "1" : "0"); } catch {}
+    wakeHud();
+  });
+  addEventListener("pointerdown", wakeHud, { passive: true });
+  addEventListener("keydown", wakeHud);
+  wakeHud();
   // First run: show the controls card once. ? reopens it any time.
   try {
     if (!localStorage.getItem("terra-controls-seen")) {

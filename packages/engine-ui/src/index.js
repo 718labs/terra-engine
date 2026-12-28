@@ -13,6 +13,7 @@ export function createHud(root) {
       <div class="terra-verb" hidden></div>
       <div class="terra-state" hidden></div>
       <div class="terra-saved" aria-hidden="true"></div>
+      <button class="terra-map-btn" type="button" aria-label="Open field map (M)">🗺 Map</button>
       <button class="terra-help-btn" type="button" aria-label="How to play — controls help">?</button>
       <button class="terra-lamp" type="button" aria-pressed="false" aria-label="Toggle lamp (L)">Lamp</button>
       <div class="terra-actions">
@@ -48,6 +49,8 @@ export function createHud(root) {
         <li><b>Use gear</b> — tap Binoculars, Camera, Lamp or Journal at the bottom (B / P / L / J). <b>Tap the same one again to put it away.</b></li>
         <li><b>Exit any view</b> — tap the ✕ Close button, tap the gear again, or press Esc</li>
         <li><b>Interact</b> — when a prompt appears, tap Use (E)</li>
+        <li><b>Map</b> — tap Map (top right) or press M. The arrow is you; named places appear as you discover them. No animal dots — follow track sign, rumbles, and the binoculars.</li>
+        <li><b>Finding Triceratops</b> — fresh three-toed tracks lead northeast from where you started. They graze in the morning, drink at noon, rest in shade at dusk. More groups and lone adults live across the valley.</li>
         <li><b>This help</b> — tap the ? button any time</li>
       </ul>
       <h2>Your gear</h2>
@@ -62,13 +65,20 @@ export function createHud(root) {
       <button type="button" class="terra-panel-close terra-customize-open">Customize your explorer</button>
       <button type="button" class="terra-panel-close terra-controls-ok">Got it — start exploring</button>
     </div>
+    <div class="terra-map" hidden role="dialog" aria-label="Field map">
+      <button class="terra-view-close" type="button" data-close="map" aria-label="Close map">✕ Close</button>
+      <h2>Field map</h2>
+      <div class="terra-map-wrap"><canvas class="terra-map-canvas" width="720" height="720"></canvas></div>
+      <p class="terra-map-hint"></p>
+      <p class="terra-panel-sub">▲ is you, pointing where you face. Named places appear once you discover them. Pale ground is where you've walked. Tap Map again, tap ✕ Close, or press M / Esc to exit.</p>
+    </div>
     <div class="terra-cust-stage" hidden><div class="terra-view-hint terra-cust-hint">Your explorer — drag to rotate. Changes preview live.</div></div>
     <div class="terra-customizer" hidden role="dialog" aria-label="Customize your explorer"></div>
     <div class="terra-stick" hidden><div class="terra-stick-base"></div><div class="terra-stick-knob"></div></div>`);
   const q = s => root.querySelector(s);
   // Engine registers one handler for view exits / shutter; panels can also
   // close themselves so the HUD never traps the player even unwired.
-  let closeHandler = null, shutterHandler = null, customizeHandler = null, custHandlers = {};
+  let closeHandler = null, shutterHandler = null, customizeHandler = null, custHandlers = {}, mapHandler = null;
   const backdrop = q(".terra-backdrop");
   const syncBackdrop = () => {
     backdrop.hidden = q(".terra-inventory").hidden && q(".terra-journal").hidden;
@@ -79,6 +89,7 @@ export function createHud(root) {
     if (id === "journal") closePanel(".terra-journal");
     if (id === "inventory") closePanel(".terra-inventory");
     if (id === "controls") q(".terra-controls").hidden = true;
+    if (id === "map") q(".terra-map").hidden = true;
     if (id === "customizer") { q(".terra-customizer").hidden = true; q(".terra-cust-stage").hidden = true; }
   };
   // Swipe-down-to-close on panels (not while typing in the journal).
@@ -113,6 +124,67 @@ export function createHud(root) {
     setCloseHandler(fn) { closeHandler = fn; },
     setShutterHandler(fn) { shutterHandler = fn; },
     setCustomizeHandler(fn) { customizeHandler = fn; },
+    setMapHandler(fn) { mapHandler = fn; },
+    mapOpen() { return !q(".terra-map").hidden; },
+    setMapOpen(on) { q(".terra-map").hidden = !on;
+      q(".terra-map-btn").classList.toggle("on", !!on);
+      q(".terra-map-btn").setAttribute("aria-pressed", on ? "true" : "false"); },
+    // Field map render: cached biome base, visited fog, discovered
+    // landmarks, spawn, dotted track sign, player arrow. No animal dots.
+    renderMap(d) {
+      const cv = q(".terra-map-canvas"), ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height, half = d.size / 2;
+      const px = x => (x + half) / d.size * W, py = z => (z + half) / d.size * H;
+      if (!cv._base) {
+        cv._base = document.createElement("canvas"); cv._base.width = W; cv._base.height = H;
+        const b = cv._base.getContext("2d"), N = 96, cell = W / N;
+        const colors = { river:"#2e6f8e", floodplain:"#7fa653", forest:"#33582e", woodland:"#557c3a",
+          riparian:"#4d7d45", swamp:"#3d5c3a", badlands:"#b08d5f" };
+        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+          const x = -half + (i + .5) / N * d.size, z = -half + (j + .5) / N * d.size;
+          b.fillStyle = colors[d.sample(x, z)] || "#7fa653";
+          b.fillRect(i * cell, j * cell, cell + 1, cell + 1);
+        }
+        b.fillStyle = "rgba(243,236,217,.92)"; b.font = "900 30px system-ui";
+        b.fillText("N ↑", W - 74, 40);
+      }
+      ctx.drawImage(cv._base, 0, 0);
+      // Fog: ground not yet walked stays dim.
+      const cellPx = d.cell / d.size * W;
+      ctx.fillStyle = "rgba(10,18,12,.40)";
+      for (let cx = 0; cx < d.size / d.cell; cx++) for (let cz = 0; cz < d.size / d.cell; cz++)
+        if (!d.visited.has(cx + "," + cz)) ctx.fillRect(cx * cellPx, cz * cellPx, cellPx + 1, cellPx + 1);
+      // Dotted track sign from spawn to graze ground.
+      if (d.trackSign) {
+        ctx.strokeStyle = "#ffe9bd"; ctx.lineWidth = 4; ctx.setLineDash([2, 11]); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(px(d.trackSign[0][0]), py(d.trackSign[0][1]));
+        ctx.lineTo(px(d.trackSign[1][0]), py(d.trackSign[1][1])); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = "#ffe9bd"; ctx.font = "800 19px system-ui";
+        ctx.fillText("track sign", px(d.trackSign[1][0]) + 10, py(d.trackSign[1][1]) - 8);
+      }
+      if (d.spawn) {
+        ctx.fillStyle = "#f3ecd9"; ctx.beginPath();
+        ctx.arc(px(d.spawn.x), py(d.spawn.z), 7, 0, 7); ctx.fill();
+        ctx.font = "800 19px system-ui"; ctx.fillText("you started here", px(d.spawn.x) + 12, py(d.spawn.z) + 6);
+      }
+      for (const lm of d.landmarks) {
+        ctx.fillStyle = "#e8b34b"; ctx.beginPath(); ctx.arc(px(lm.x), py(lm.z), 6, 0, 7); ctx.fill();
+        ctx.strokeStyle = "rgba(20,30,18,.85)"; ctx.lineWidth = 3;
+        ctx.font = "800 20px system-ui";
+        ctx.strokeText(lm.name, px(lm.x) + 11, py(lm.z) + 7);
+        ctx.fillStyle = "#fff6dd"; ctx.fillText(lm.name, px(lm.x) + 11, py(lm.z) + 7);
+      }
+      // Player arrow pointing along movement heading (N=-z, E=+x).
+      const ax = px(d.player.x), ay = py(d.player.z);
+      const ang = Math.atan2(Math.cos(d.player.heading), Math.sin(d.player.heading));
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+      ctx.fillStyle = "#ffdf6b"; ctx.strokeStyle = "#2a1e08"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-13, -12); ctx.lineTo(-7, 0); ctx.lineTo(-13, 12);
+      ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = "#fff6dd"; ctx.font = "900 20px system-ui";
+      ctx.fillText("YOU", ax + 16, ay - 14);
+      q(".terra-map-hint").textContent = d.herdHint || "";
+    },
     setState(text) { const el = q(".terra-state"); el.textContent = text || ""; el.hidden = !text; },
     customizerOpen() { return !q(".terra-customizer").hidden; },
     closeCustomizer() { q(".terra-customizer").hidden = true; q(".terra-cust-stage").hidden = true; },
@@ -212,13 +284,14 @@ export function createHud(root) {
     journalOpen() { return !q(".terra-journal").hidden; },
     closeJournal() { closePanel(".terra-journal"); },
     closeInventory() { closePanel(".terra-inventory"); },
-    toggleJournal(notes, photos, onNotes, force) {
+    toggleJournal(notes, photos, onNotes, force, hint) {
       const panel = q(".terra-journal");
       const open = force === undefined ? panel.hidden : force;
       if (!open) { closePanel(".terra-journal"); return false; }
       panel.innerHTML = `<button class="terra-view-close" type="button" data-close="journal" aria-label="Close journal">✕ Close</button>
         <h2>Field journal</h2>
         <p class='terra-panel-sub'>Tap ✕ Close, tap Journal again, swipe down, or tap outside to exit.</p>
+        ${hint ? `<p class='terra-journal-hint'>${hint}</p>` : ""}
         <textarea class="terra-notes" rows="6" placeholder="Write what you saw… (dictation later)"></textarea>
         <div class="terra-photos">${(photos || []).map(ph =>
           `<figure><img alt="Field photograph" src="${ph.img}"><figcaption>${ph.label}</figcaption></figure>`).join("") ||
@@ -241,6 +314,7 @@ export function createHud(root) {
   root.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.blur(); }); // Space must jump, not re-press focused button
   q(".terra-inv-btn").addEventListener("click", () => hud.toggleInventory());
   q(".terra-help-btn").addEventListener("click", () => hud.showControls());
+  q(".terra-map-btn").addEventListener("click", () => mapHandler ? mapHandler() : hud.setMapOpen(!hud.mapOpen()));
   // First run: show the controls card once. ? reopens it any time.
   try {
     if (!localStorage.getItem("terra-controls-seen")) {

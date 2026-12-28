@@ -124,3 +124,24 @@ test("cave floor flat, entrance approach level", () => {
   assert.ok(Math.abs(hf.heightAt(cave.x, cave.entranceZ) - cave.floorY) < 0.05);
   assert.ok(hf.heightAt(cave.x, cave.entranceZ + 30) < cave.floorY + 2.5, "approach not a cliff");
 });
+
+// Dec 28 playtest: backwards character + lost player. Heading is the
+// movement vector (sin,cos); spawn must face the main graze ground and
+// several Triceratops groups must exist so the valley is findable.
+test("fauna: multiple groups, main herd near spawn, spawn faces it", () => {
+  assert.ok(world.fauna.length >= 4, "family groups + solitary adults");
+  const total = world.fauna.reduce((a, f) => a + f.herd.length, 0);
+  assert.ok(total >= 15, `total triceratops ${total}`);
+  assert.ok(world.fauna.some(f => f.herd.length === 1), "solitary adult (fossil record)");
+  const [gx, gz] = world.fauna[0].homeRange.graze;
+  const d = Math.hypot(gx - world.spawn.x, gz - world.spawn.z);
+  assert.ok(d < 170, `main graze ${Math.round(d)}m from spawn`);
+  const h = world.spawn.heading * Math.PI / 180;
+  const dot = Math.sin(h) * (gx - world.spawn.x) + Math.cos(h) * (gz - world.spawn.z);
+  assert.ok(dot > 0.8 * d, "spawn heading points at graze ground");
+  const hf = new Heightfield(world);
+  for (const f of world.fauna) for (const k of ["graze","drink","rest","nest"]) {
+    const [x, z] = f.homeRange[k];
+    assert.ok(hf.heightAt(x, z) > hf.waterLevel - 0.6, `${f.label} ${k} not deep water`);
+  }
+});

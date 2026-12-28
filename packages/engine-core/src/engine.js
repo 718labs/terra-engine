@@ -102,6 +102,7 @@ export class Engine {
 
     this.lampOn = false; this.caveDark = 0; this.inCave = false;
     this._buildSky(); this._buildTerrain(); this._buildWater(); this._buildVegetation(); this._buildHabitats(); this._buildCave(); this._buildPlayer(); this._initInventory(); this._buildFauna();
+    this._visited = new Set(); this._discovered = new Set(); this._mapOpen = false;
     this._input(canvas);
     this.resize(); addEventListener("resize", () => this.resize());
 
@@ -127,8 +128,13 @@ export class Engine {
       if (c.equipped) this.equip(c.equipped);
       if (c.appearance) this.applyAppearance(c.appearance, false);
       if (Array.isArray(c.seenGear)) this._seenGear = new Set(c.seenGear);
+      if (Array.isArray(c.visited)) this._visited = new Set(c.visited);
+      if (Array.isArray(c.discovered)) this._discovered = new Set(c.discovered);
     }
     this._snapPlayerToGround();
+    this._markVisited(true);
+    if (Math.hypot(this.player.pos.x - this.spawn.x, this.player.pos.z - this.spawn.z) > 220)
+      { this._verbMsg = "Lost? Tap Map (top right, or M) — the arrow is you, the dotted line is Triceratops track sign from where you started"; this._verbMsgT = 9; }
     this.caveDark = this.caveDarkAt(this.player.pos.x, this.player.pos.z); // no daylight fade-in if spawning inside
     { // snap camera behind player on first frame (no long lerp from origin)
       const d = this.camDist || 11;
@@ -155,6 +161,7 @@ export class Engine {
       heading: +this.player.heading.toFixed(3), clock: this.clock.serialize(), lamp: !!this.lampOn,
       equipped: this.equipped, notes: this.notes || "", photos: this.photos || [],
       appearance: this.appearance, seenGear: [...(this._seenGear || [])],
+      visited: [...(this._visited || [])], discovered: [...(this._discovered || [])],
     }, plugins: {} });
     if (ok && this.hud) this.hud.flashSaved();
   }
@@ -249,12 +256,16 @@ export class Engine {
     const hf = this.heightfield, dummy = new THREE.Object3D(), col = new THREE.Color();
     const cave = this.world.cave;
     const inCaveDisc = (x, z) => cave && Math.hypot(x - cave.x, z - cave.z) < (cave.floorRadius ?? 58) + 4;
-    const place = (count, accept) => {
+    // Grazing clearings: herds crop/break down tall growth where they
+    // feed, so graze grounds stay open sightlines (also findability).
+    const clearings = (this.world.fauna || []).map(f => f.homeRange?.graze).filter(Boolean);
+    const inClearing = (x, z) => clearings.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 46);
+    const place = (count, accept, tall = false) => {
       const out = []; let guard = count * 60;
       while (out.length < count && guard-- > 0) {
         const x = (hash2(guard, 11) - 0.5) * hf.size * 0.94;
         const z = (hash2(guard, 23) - 0.5) * hf.size * 0.94;
-        if (inCaveDisc(x, z)) continue;
+        if (inCaveDisc(x, z) || (tall && inClearing(x, z))) continue;
         const h = hf.heightAt(x, z), biome = hf.biomeAt(x, z, h);
         const a = accept(biome, h, x, z);
         if (a === true || (typeof a === "number" && a > 0 && hash2(guard, 99) < a))
@@ -280,14 +291,14 @@ export class Engine {
     // Broadleaf canopy trees: probability tracks the forest-density field,
     // so stands are dense, edges thin out, meadow stays open (sightlines).
     const broad = place(1850, (b, h, x, z) => dry(h) && b !== "badlands" &&
-      Math.pow(Math.max(0, fd(x, z) - 0.34) / 0.66, 1.6) * 1.15);
+      Math.pow(Math.max(0, fd(x, z) - 0.34) / 0.66, 1.6) * 1.15, true);
     inst(new THREE.CylinderGeometry(0.28, 0.5, 4.6, 6), trunkMat, broad, s => s.h + 2.3 * s.s);
     inst(new THREE.IcosahedronGeometry(2.9, 0), leafMat, broad, s => s.h + 6.4 * s.s,
       (s, c) => c.setHSL(0.23 + hash2(s.x, s.z) * 0.13, 0.45 + hash2(s.z, s.x) * 0.25, 0.16 + hash2(s.z, s.x) * 0.15));
     // Conifers: forest bench + a sparse badlands fringe, own cluster field.
     const con = place(920, (b, h, x, z) => dry(h) &&
       (b === "badlands" ? 0.10 : Math.pow(Math.max(0, fd(x, z) - 0.42) / 0.58, 1.8) *
-        (0.35 + fbm(x * 0.002, z * 0.002, 77) * 0.9)));
+        (0.35 + fbm(x * 0.002, z * 0.002, 77) * 0.9)), true);
     inst(new THREE.CylinderGeometry(0.22, 0.4, 3.4, 6), trunkMat, con, s => s.h + 1.7 * s.s);
     // Metasequoia (dawn redwood): tall, feathery, layered cone tiers.
     inst(new THREE.ConeGeometry(2.1, 7.5, 7), leafMat, con, s => s.h + 6.6 * s.s,
@@ -296,7 +307,7 @@ export class Engine {
       (s, c) => c.setHSL(0.31 + hash2(s.z, s.x) * 0.08, 0.42, 0.22 + hash2(s.x, s.z) * 0.13));
     // Araucaria: straight trunk, umbrella crown — upland/badlands fringe.
     const arau = place(110, (b, h, x, z) => dry(h) && (b === "badlands" ? 0.5 :
-      fd(x, z) > 0.5 && fbm(x * 0.0022, z * 0.0022, 113) > 0.6 ? 0.7 : false));
+      fd(x, z) > 0.5 && fbm(x * 0.0022, z * 0.0022, 113) > 0.6 ? 0.7 : false), true);
     inst(new THREE.CylinderGeometry(0.2, 0.38, 8.5, 6), trunkMat, arau, s => s.h + 4.2 * s.s);
     const arauTop = new THREE.CylinderGeometry(0.25, 3.0, 1.1, 9);
     inst(arauTop, leafMat, arau, s => s.h + 8.9 * s.s,
@@ -307,7 +318,7 @@ export class Engine {
       if (h < hf.waterLevel + 0.35 || h > hf.waterLevel + 7) return false;
       const wd = hf.waterDistAt(x, z);
       return wd < 34 ? Math.max(0, 1 - wd / 34) * 0.95 : false;
-    });
+    }, true);
     willows.forEach(s => { s.tilt = 0.10 + hash2(s.x, s.z) * 0.22; });
     inst(new THREE.CylinderGeometry(0.24, 0.46, 4.2, 6), trunkMat, willows, s => s.h + 2.0 * s.s);
     const willowCrown = new THREE.IcosahedronGeometry(3.1, 0); willowCrown.scale(1.25, 0.58, 1.25);
@@ -455,6 +466,7 @@ export class Engine {
     this.hud?.setCloseHandler?.(id => this.closeView(id));
     this.hud?.setShutterHandler?.(() => this.capturePhoto());
     this.hud?.setCustomizeHandler?.(() => this.openCustomizer());
+    this.hud?.setMapHandler?.(() => this.toggleMap());
     this.hud?.setCustomizerHandlers?.({
       onPick: (g, v) => this.applyAppearance({ ...this.appearance, [g]: v }, false),
       onDone: () => this.closeCustomizer(true),
@@ -486,6 +498,7 @@ export class Engine {
     else if (id === "inventory") this.hud?.closeInventory?.();
     else if (id === "controls") this.hud?.hideControls?.();
     else if (id === "customizer") this.closeCustomizer(false);
+    else if (id === "map") this.toggleMap(false);
   }
   closeAllViews(except = null) {
     if (except !== "binoculars" && this.binoculars) this.toggleBinoculars();
@@ -493,6 +506,7 @@ export class Engine {
     if (except !== "journal") this.hud?.closeJournal?.();
     if (except !== "inventory") this.hud?.closeInventory?.();
     if (except !== "customizer" && this.customizing) this.closeCustomizer(false);
+    if (except !== "map" && this._mapOpen) this.toggleMap(false);
   }
   // --- Character customizer: live preview, Done/Cancel (Dec 28) ---
   openCustomizer() {
@@ -535,6 +549,80 @@ export class Engine {
     }
     if (save) this.save();
   }
+  // --- Field map (Dec 28 playtest: world too big to wander blind) ---
+  // Player arrow + discovered landmarks + visited-ground fog. No live
+  // animal dots: tracking stays sign/rhythm/binoculars. The dotted
+  // line is track sign from spawn to the nearest graze ground.
+  toggleMap(force) {
+    const open = force === undefined ? !this._mapOpen : !!force;
+    if (open) this.closeAllViews("map");
+    this._mapOpen = open;
+    this.hud?.setMapOpen?.(open);
+    if (open) this._drawMap();
+  }
+  _markVisited(force = false) {
+    const p = this.player; if (!p) return;
+    const cell = 64, cx = Math.floor((p.pos.x + 1024) / cell), cz = Math.floor((p.pos.z + 1024) / cell);
+    let changed = false;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const k = (cx + i) + "," + (cz + j);
+      if (!this._visited.has(k)) { this._visited.add(k); changed = true; }
+    }
+    // Landmark discovery within its radius (or 130 m).
+    for (const lm of this._landmarks()) {
+      if (!this._discovered.has(lm.id) &&
+          Math.hypot(p.pos.x - lm.x, p.pos.z - lm.z) < (lm.radius || 130)) {
+        this._discovered.add(lm.id); changed = true;
+        if (!force) { this._verbMsg = `Discovered: ${lm.name} — marked on your map (M)`; this._verbMsgT = 4.5; }
+      }
+    }
+    if (changed && this._mapOpen) this._drawMap();
+  }
+  _landmarks() {
+    const out = [], seen = new Set();
+    const add = (id, name, x, z, radius) => { if (!seen.has(name)) { seen.add(name); out.push({ id, name, x, z, radius }); } };
+    for (const p of this.world.pointsOfInterest || []) add(p.id, p.name, p.x, p.z, p.radius);
+    for (const h of this.world.habitats || []) add("hab-" + h.name, h.name, h.x, h.z, 130);
+    for (const l of this.world.lakes || []) add(l.id, l.name, l.x, l.z, l.radius);
+    if (this.world.cave) add("bone-cave", this.world.cave.name || "The Bone Cave", this.world.cave.x, this.world.cave.z, 90);
+    return out;
+  }
+  _drawMap() {
+    if (!this.hud?.renderMap) return;
+    const first = (this.world.fauna || [])[0];
+    this.hud.renderMap({
+      size: this.heightfield.size,
+      player: { x: this.player.pos.x, z: this.player.pos.z, heading: this.player.heading },
+      spawn: this.spawn,
+      landmarks: this._landmarks().filter(l => this._discovered.has(l.id)),
+      visited: this._visited, cell: 64,
+      trackSign: first?.homeRange?.graze
+        ? [[this.spawn.x, this.spawn.z], first.homeRange.graze] : null,
+      sample: (x, z) => this.heightfield.biomeAt(x, z),
+      herdHint: this._herdHint(),
+    });
+  }
+  _compassWord(dx, dz) {
+    const dirs = ["north","northeast","east","southeast","south","southwest","west","northwest"];
+    const bearing = Math.atan2(dx, -dz);
+    return dirs[Math.round(((bearing * 180 / Math.PI) + 360) % 360 / 45) % 8];
+  }
+  _nearestHerd() {
+    let best = null;
+    for (const h of this.herds || []) {
+      const d = Math.hypot(h.center.x - this.player.pos.x, h.center.z - this.player.pos.z);
+      if (!best || d < best.d) best = { herd: h, d };
+    }
+    return best;
+  }
+  _herdHint() {
+    const phase = this.clock.phase;
+    const when = { dawn:"grazing at first light", morning:"grazing through the morning",
+      noon:"drinking at midday", afternoon:"near their nesting scrape",
+      dusk:"moving to shaded rest", night:"resting for the night" }[phase] || "grazing";
+    return `Triceratops sign: fresh tracks lead northeast from where you started. ` +
+      `Right now (${phase}) they are likely ${when}. No dots on this map — follow tracks, listen for low rumbles, glass the tree line.`;
+  }
   firstUseHint(id) {
     if (this._seenGear?.has(id)) return;
     this._seenGear?.add(id);
@@ -554,7 +642,7 @@ export class Engine {
     else if (id === "journal") {
       const opening = !this.hud?.journalOpen?.();
       if (opening) this.closeAllViews("journal");
-      this.hud?.toggleJournal?.(this.notes, this.photos, n => { this.notes = n; this.save(); });
+      this.hud?.toggleJournal?.(this.notes, this.photos, n => { this.notes = n; this.save(); }, undefined, this._herdHint());
     }
   }
   setCrouch(on) {
@@ -590,8 +678,8 @@ export class Engine {
       cv.width = 320; cv.height = Math.round(320 * src.height / src.width);
       cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height);
       let label = `${this.clock.phase} · Day ${this.clock.day} · ${this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z)}`;
-      if (this.herd && Math.hypot(this.herd.center.x - this.player.pos.x, this.herd.center.z - this.player.pos.z) < 90)
-        label += " · Triceratops family group";
+      { const n = this._nearestHerd();
+        if (n && n.d < 90) label += " · " + n.herd.label; }
       this.photos.unshift({ img: cv.toDataURL("image/jpeg", 0.72), label });
       this.photos = this.photos.slice(0, 12);
       this._verbMsg = "Photo saved to your journal — tap Journal to see it. " + label;
@@ -605,11 +693,11 @@ export class Engine {
     const fx = Math.sin(hv), fz = Math.cos(hv);
     let best = null;
     const places = [...(this.world.pointsOfInterest || []), ...(this.world.habitats || []),
-      ...(this.herd ? [{ name: "Triceratops family group", x: this.herd.center.x, z: this.herd.center.z }] : [])];
+      ...(this.herds || []).map(h => ({ name: h.label, x: h.center.x, z: h.center.z }))];
     for (const pl of places) {
       const dx = pl.x - p.pos.x, dz = pl.z - p.pos.z, d = Math.hypot(dx, dz);
-      if (d < 25 || d > 900) continue;
-      if ((dx * fx + dz * fz) / d > 0.92 && (!best || d < best.d)) best = { name: pl.name, d: Math.round(d) };
+      if (d < 10 || d > 900) continue;
+      if ((dx * fx + dz * fz) / d > 0.86 && (!best || d < best.d)) best = { name: pl.name, d: Math.round(d) };
     }
     return best;
   }
@@ -620,21 +708,64 @@ export class Engine {
   // (hell-creek/RESEARCH.md). Adults mostly solitary in the record; a
   // small family group with young at center is our inference.
   _buildFauna() {
-    const cfg = (this.world.fauna || [])[0];
-    this.herd = null;
-    if (!cfg) return;
-    const home = cfg.homeRange || { graze: [60, 180], drink: [190, 210], rest: [-40, 240], nest: [0, 300] };
-    const ages = cfg.herd || ["adult","adult","adult","adult","juvenile","juvenile","baby","baby","baby"];
-    const members = ages.map((age, i) => {
-      const model = this._triceratopsModel(age, i);
-      this.scene.add(model.group);
-      const ring = age === "adult" ? 13 : age === "juvenile" ? 7.5 : 3.6;
-      return { age, ...model, ring, slot: (i / ages.length) * Math.PI * 2,
-        pos: new THREE.Vector3(home.graze[0], 0, home.graze[1]), heading: i,
-        phase: i * 1.7, grazeT: 2 + i, headDown: 0, speed: 0 };
+    // Multiple groups (Dec 28 playtest: one herd in 4 km2 = lost player).
+    // Adults are usually found alone in the fossil record, so alongside
+    // family groups we place solitary adults. Far groups are hidden
+    // (fog/small on screen) to keep draw calls down.
+    this.herds = []; this.herd = null;
+    const cfgs = this.world.fauna || [];
+    cfgs.forEach((cfg, gi) => {
+      const home = cfg.homeRange || { graze: [60, 180], drink: [190, 210], rest: [-40, 240], nest: [0, 300] };
+      const ages = cfg.herd || ["adult"];
+      const members = ages.map((age, i) => {
+        const model = this._triceratopsModel(age, i + gi * 17);
+        this.scene.add(model.group);
+        const ring = ages.length === 1 ? 0 : age === "adult" ? 13 : age === "juvenile" ? 7.5 : 3.6;
+        return { age, ...model, ring, slot: (i / ages.length) * Math.PI * 2,
+          pos: new THREE.Vector3(home.graze[0], 0, home.graze[1]), heading: i + gi,
+          phase: i * 1.7 + gi * 3.1, grazeT: 2 + i, headDown: 0, speed: 0 };
+      });
+      this.herds.push({ center: new THREE.Vector3(home.graze[0], 0, home.graze[1]),
+        home, members, alarm: 0, behavior: "graze", target: home.graze,
+        label: cfg.label || (ages.length === 1 ? "Solitary Triceratops" : "Triceratops family group"),
+        solitary: ages.length === 1 });
     });
-    this.herd = { center: new THREE.Vector3(home.graze[0], 0, home.graze[1]),
-      home, members, alarm: 0, behavior: "graze", target: home.graze };
+    this.herd = this.herds[0] || null;
+    this._buildTracks();
+  }
+  // Track sign: three-toed prints along each group's daily routes and
+  // from spawn to the first graze ground. One instanced mesh.
+  _buildTracks() {
+    const routes = [];
+    if (this.world.spawn && this.herds[0])
+      routes.push([[this.world.spawn.x, this.world.spawn.z], this.herds[0].home.graze]);
+    for (const h of this.herds)
+      routes.push([h.home.graze, h.home.drink], [h.home.drink, h.home.nest], [h.home.nest, h.home.rest]);
+    const pts = [];
+    for (const [[ax, az], [bx, bz]] of routes) {
+      if (ax == null || bx == null) continue;
+      const d = Math.hypot(bx - ax, bz - az), n = Math.floor(d / 4.2);
+      const px = -(bz - az) / (d || 1), pz = (bx - ax) / (d || 1);
+      for (let i = 1; i < n; i++) {
+        const t = i / n, side = i % 2 ? 0.55 : -0.55;
+        // Slight meander so the trail reads as animal, not ruler.
+        const wob = Math.sin(t * 9 + ax) * 3;
+        pts.push({ x: ax + (bx - ax) * t + px * (side + wob), z: az + (bz - az) * t + pz * (side + wob),
+          ry: Math.atan2(bx - ax, bz - az) });
+      }
+    }
+    this._trackPts = pts;
+    if (!pts.length) return;
+    const geo = new THREE.CircleGeometry(0.42, 9); geo.rotateX(-Math.PI / 2); geo.scale(0.85, 1, 1.25);
+    const inst = new THREE.InstancedMesh(geo,
+      new THREE.MeshBasicMaterial({ color: 0x2e2416, transparent: true, opacity: 0.5, depthWrite: false }),
+      pts.length);
+    const dummy = new THREE.Object3D();
+    pts.forEach((p, i) => {
+      dummy.position.set(p.x, this.heightfield.heightAt(p.x, p.z) + 0.07, p.z);
+      dummy.rotation.set(0, p.ry, 0); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
+    });
+    inst.renderOrder = 1; this.scene.add(inst);
   }
   _triceratopsModel(age, seed) {
     const scale = age === "adult" ? 1 : age === "juvenile" ? 0.55 : 0.28;
@@ -705,7 +836,21 @@ export class Engine {
     return { group: g, body, neck, head, tail, legs, scale };
   }
   _updateFauna(dt) {
-    const herd = this.herd; if (!herd) return;
+    if (!this.herds?.length) return;
+    for (const herd of this.herds) this._updateHerd(herd, dt);
+    const n = this._nearestHerd(); this.herd = n?.herd || this.herds[0];
+    // Distant-call sign: a low rumble direction hint, not a radar dot.
+    this._callT = (this._callT ?? 20) - dt;
+    if (this._callT <= 0) {
+      this._callT = 50;
+      if (n && n.d > 130 && n.d < 520 && this._verbMsgT <= 0) {
+        const dir = this._compassWord(n.herd.center.x - this.player.pos.x, n.herd.center.z - this.player.pos.z);
+        this._verbMsg = `A low rumble carries from the ${dir} — Triceratops calling, somewhere that way`;
+        this._verbMsgT = 5;
+      }
+    }
+  }
+  _updateHerd(herd, dt) {
     const phase = this.clock.phase;
     const plan = { dawn: ["graze","graze"], morning: ["graze","graze"], noon: ["drink","drink"],
       afternoon: ["graze","nest"], dusk: ["move-to","rest"], night: ["rest","rest"] }[phase] || ["graze","graze"];
@@ -713,6 +858,12 @@ export class Engine {
     const target = herd.home[plan[1]] || herd.home.graze;
     const p = this.player;
     const playerDist = Math.hypot(p.pos.x - herd.center.x, p.pos.z - herd.center.z);
+    herd.playerDist = playerDist;
+    const visible = playerDist < 340;
+    for (const m of herd.members) if (m.group.visible !== visible) m.group.visible = visible;
+    const shadow = playerDist < 170;
+    if (herd._shadow !== shadow) { herd._shadow = shadow;
+      for (const m of herd.members) m.group.traverse(o => { if (o.isMesh) o.castShadow = shadow; }); }
     const threat = playerDist < 20 || (playerDist < 34 && Math.abs(p.speed) > 6);
     herd.alarm = THREE.MathUtils.clamp(herd.alarm + (threat ? dt * 1.8 : -dt * 0.3), 0, 1);
     // Group center ambles toward the rhythm place; rests at night.
@@ -1103,6 +1254,7 @@ export class Engine {
         else if (this.cameraView) this.closeView("camera");
         else if (this.hud?.journalOpen?.()) this.closeView("journal");
         else if (this.hud?.inventoryOpen?.()) this.closeView("inventory");
+        else if (this._mapOpen) this.closeView("map");
         return;
       }
       if (/^(TEXTAREA|INPUT)$/.test(e.target?.tagName || "")) return; // typing notes
@@ -1116,6 +1268,7 @@ export class Engine {
         const item = this.items[Number(e.code.slice(5)) - 1];
         if (item) this.equip(item.id, true);
       }
+      if (!e.repeat && e.code === "KeyM") this.toggleMap();
       if (!e.repeat && e.code === "KeyI") {
         if (!this.hud?.inventoryOpen?.()) this.closeAllViews("inventory");
         this.hud?.toggleInventory?.();
@@ -1250,11 +1403,13 @@ export class Engine {
     if (!it) return;
     this._interacted = it.id;
     if (it.id === "triceratops") {
-      const entry = `Day ${this.clock.day} (${this.clock.phase}) — Triceratops family group: ` +
-        `adults ring the young, heads down cropping low plants, tails swaying. ` +
+      const n = this._nearestHerd();
+      const entry = `Day ${this.clock.day} (${this.clock.phase}) — ${n?.herd.label || "Triceratops"}: ` +
+        (n?.herd.solitary ? `a lone adult, head down cropping low plants, tail swaying. `
+                          : `adults ring the young, heads down cropping low plants, tails swaying. `) +
         `Brow horns forward on adults, backward on juveniles. Sketched from a respectful distance.`;
       this.notes = (this.notes ? this.notes + "\n\n" : "") + entry;
-      this._verbMsg = "Sketched in your journal: Triceratops family group — tap Journal to read it";
+      this._verbMsg = `Sketched in your journal: ${n?.herd.label || "Triceratops"} — tap Journal to read it`;
     }
     else if (it.id === "fossil") this._verbMsg = "Sketched in the journal: ribcage, seven ribs, no skull in reach of the light";
     else if (it.id === "nesting") this._verbMsg = "Egg mounds, still warm from the sun. You back away quietly";
@@ -1341,7 +1496,11 @@ export class Engine {
     p.blocked = hasMove && moved < Math.abs(p.speed) * dt * 0.25;
     if (p.blocked) p.speed = lerp(p.speed, 0, Math.min(1, dt * 10));
     this._snapPlayerToGround();
-    p.group.rotation.y = p.heading;
+    // Model front is local -Z; heading is the movement vector
+    // (sin,cos). rotation.y=heading pointed the face AT the camera
+    // (walking backwards, Dec 28 playtest) — offset by PI so the
+    // backpack faces the camera and the face points where we walk.
+    p.group.rotation.y = p.heading + Math.PI;
     if (p.water !== "swim") p.group.rotation.x = THREE.MathUtils.clamp(Math.atan(grade) * 0.55, -0.35, 0.45); // lean into hill
     // Procedural animation: jointed walk/run, crouch pose, swim crawl,
     // idle breathing. Knees bend on the swing-through, elbows pump.
@@ -1449,7 +1608,7 @@ export class Engine {
       this.heightfield.heightAt(cx, cz) + 1.2);
     if (this.cave && (this.caveDark || 0) > 0.05) cy = Math.min(cy, this.cave.floorY + 6.4);
     if (this.customizing) {
-        const fh = (this._custHeading ?? p.heading) + Math.PI; // in front of explorer
+        const fh = this._custHeading ?? p.heading; // in front of explorer (face side)
         this.camera.position.set(p.pos.x + Math.sin(fh) * 3.4, p.pos.y + 1.55, p.pos.z + Math.cos(fh) * 3.4);
         this.camera.lookAt(p.pos.x, p.pos.y + 1.05, p.pos.z);
       } else {
@@ -1471,10 +1630,12 @@ export class Engine {
     if (this.hud?.showVerb) {
       let verb = ""; this._interactable = null;
       if (this._verbMsgT > 0) { this._verbMsgT -= dt; verb = this._verbMsg || ""; }
-      else if (this.herd && Math.hypot(this.herd.center.x - p.pos.x, this.herd.center.z - p.pos.z) < 42) {
-        verb = this.herd.alarm > 0.5
-          ? "The adults have turned to face you, horns forward — back away slowly"
-          : "Tap Use (or press E) to sketch the Triceratops family group";
+      else if (this._nearestHerd() && this._nearestHerd().d < 42) {
+        const n = this._nearestHerd();
+        verb = n.herd.alarm > 0.5
+          ? (n.herd.solitary ? "It has turned to face you, horns forward — back away slowly"
+                             : "The adults have turned to face you, horns forward — back away slowly")
+          : `Tap Use (or press E) to sketch the ${n.herd.label.toLowerCase()}`;
         this._interactable = { id: "triceratops" };
       }
       else if (this.fossilPos && Math.hypot(p.pos.x - this.fossilPos.x, p.pos.z - this.fossilPos.z) < 7) {
@@ -1488,6 +1649,18 @@ export class Engine {
                Math.hypot(p.pos.x - this.cave.x, p.pos.z - (this.cave.entranceZ ?? this.cave.z + 23)) < 13) {
         verb = this.lampOn ? "The Bone Cave — lamp lit, mind the dark" : "Tap Use (or press E) to light your lamp — a cave mouth, dark inside";
         this._interactable = { id: "cave" };
+      }
+      if (!verb && this._trackPts && this._nearestHerd()?.d > 60) {
+        // Near fresh prints? Point along the sign toward the herd.
+        this._trackCheckT = (this._trackCheckT || 0) - dt;
+        if (this._trackCheckT <= 0) {
+          this._trackCheckT = 0.6;
+          this._nearTrack = this._trackPts.some(t => Math.hypot(t.x - p.pos.x, t.z - p.pos.z) < 5);
+        }
+        if (this._nearTrack) {
+          const n = this._nearestHerd();
+          verb = `Fresh three-toed tracks — a Triceratops passed here, heading ${this._compassWord(n.herd.center.x - p.pos.x, n.herd.center.z - p.pos.z)}`;
+        }
       }
       if (!verb && this.binoculars) {
         const t = this.scoutTarget();
@@ -1543,7 +1716,7 @@ export class Engine {
     this.waterMat.uniforms.color.value.copy(sky.top).lerp(new THREE.Color(0x1d4e63), 0.55);
     if (this.hud) {
       this.hud.setClock(this.clock.phase, formatTime(t), this.clock.day);
-      this.hud.setHeading(THREE.MathUtils.radToDeg(Math.atan2(Math.sin(this.player.heading), -Math.cos(this.player.heading))) + 180);
+      this.hud.setHeading(THREE.MathUtils.radToDeg(Math.atan2(Math.sin(this.player.heading), -Math.cos(this.player.heading)))); // bearing: N=-z, E=+x
     }
   }
 
@@ -1554,6 +1727,8 @@ export class Engine {
       const dt = THREE.MathUtils.clamp((now - this._last) / 1000, 0, 0.05); this._last = now;
       this.clock.update(dt);
       this._updatePlayer(dt);
+      this._visitT = (this._visitT || 0) - dt;
+      if (this._visitT <= 0) { this._visitT = 1.2; this._markVisited(); if (this._mapOpen) this._drawMap(); }
       this._updateFauna(dt);
       this._updateSky();
       this.waterMat.uniforms.t.value += dt;
@@ -1575,7 +1750,11 @@ export class Engine {
         heading: +this.player.heading.toFixed(3), speed: +this.player.speed.toFixed(2),
         water: this.player.water, waterDepth: +(this.player.waterDepth || 0).toFixed(2), grade: +(this.player.grade || 0).toFixed(2), blocked: !!this.player.blocked },
       camYaw: +this.camYaw.toFixed(3), lamp: !!this.lampOn,
-      inCave: !!this.inCave, equipped: this.equipped, binoculars: !!this.binoculars, cameraView: !!this.cameraView, crouch: !!this.player.crouch, runToggle: !!this.player.runToggle, customizing: !!this.customizing, herd: this.herd ? { behavior: this.herd.behavior, alarm: +this.herd.alarm.toFixed(2), members: this.herd.members.length, center: { x: Math.round(this.herd.center.x), z: Math.round(this.herd.center.z) }, playerDist: Math.round(this.herd.playerDist || 0) } : null, appearance: this.appearance, photos: (this.photos || []).length, grounded: !!this.player.grounded, jumpY: +(this.player.jumpY || 0).toFixed(2), caveDark: +(this.caveDark || 0).toFixed(2),
+      inCave: !!this.inCave, equipped: this.equipped, binoculars: !!this.binoculars, cameraView: !!this.cameraView, crouch: !!this.player.crouch, runToggle: !!this.player.runToggle, customizing: !!this.customizing, herd: this.herd ? { behavior: this.herd.behavior, alarm: +this.herd.alarm.toFixed(2), members: this.herd.members.length, center: { x: Math.round(this.herd.center.x), z: Math.round(this.herd.center.z) }, playerDist: Math.round(this.herd.playerDist || 0) } : null,
+      herds: (this.herds || []).map(h => ({ label: h.label, members: h.members.length, behavior: h.behavior,
+        center: { x: Math.round(h.center.x), z: Math.round(h.center.z) }, playerDist: Math.round(h.playerDist || 0),
+        visible: h.members[0]?.group.visible })), mapOpen: !!this._mapOpen,
+      facing: { groupRotY: +this.player.group.rotation.y.toFixed(3), heading: +this.player.heading.toFixed(3) }, appearance: this.appearance, photos: (this.photos || []).length, grounded: !!this.player.grounded, jumpY: +(this.player.jumpY || 0).toFixed(2), caveDark: +(this.caveDark || 0).toFixed(2),
       biome: this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z), vegetation: this.vegCounts };
   }
 }

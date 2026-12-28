@@ -1,0 +1,1 @@
+{"name":"terra-engine","packageManager":"pnpm@9.15.0","private":true,"scripts":{"check":"node --check packages/engine-core/src/index.js && node --check packages/engine-core/src/engine.js && node --check packages/engine-state/src/index.js","test":"node --test tests/*.test.mjs"},"type":"module","version":"0.1.0"}

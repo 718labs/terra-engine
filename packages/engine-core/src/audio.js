@@ -39,7 +39,10 @@ export class TerraAudio {
   _create() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    const ctx = this.ctx = new AC();
+    // Adopt a context unlocked by the boot page before the world loaded
+    // (sound tap must work even if rendering/boot is struggling).
+    const ctx = this.ctx = window.__preAudioCtx || new AC();
+    window.__preAudioCtx = null;
     ctx.onstatechange = () => this._notify();
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.85;
@@ -211,6 +214,29 @@ export class TerraAudio {
     og.gain.linearRampToValueAtTime(strength * 0.4, t + 0.3);
     og.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
     o.connect(og).connect(this._out(0, 0.8)); o.start(t); o.stop(t + 3);
+  }
+  // Camera shutter: two mechanical clicks (mirror up, mirror down),
+  // bright enough to hear on a phone speaker over wind.
+  shutter() {
+    if (!this.ctx || this.muted) return false;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const click = (at, freq, vol) => {
+      const src = this._src(this.noiseBuf), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 1.1;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(vol, at + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.07);
+      src.connect(f).connect(g).connect(this._out(0, 0.05));
+      src.start(at, Math.random()); src.stop(at + 0.09);
+    };
+    click(t, 2600, 0.85); click(t + 0.09, 1700, 0.65);
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = "square"; o.frequency.setValueAtTime(2100, t);
+    o.frequency.exponentialRampToValueAtTime(900, t + 0.05);
+    og.gain.setValueAtTime(0.12, t);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(og).connect(this._out(0, 0.05)); o.start(t); o.stop(t + 0.07);
+    return true;
   }
   // Spatialized dinosaur call. dist meters, pan -1..1, size ~length m,
   // species = SPECIES key. Voices are deliberately exaggerated and pitched

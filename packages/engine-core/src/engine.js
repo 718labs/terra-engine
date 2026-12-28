@@ -78,25 +78,42 @@ export const DEFAULT_APPEARANCE = { body:"male", skin:"#c98a5e", hairStyle:"cap"
 // archosaurs), honk, chirp, rumble, hiss, trill.
 export const SPECIES = {
   triceratops: { name:"Triceratops", plan:"quad", len:8.5, h:2.9, color:0x8a6f4d, accent:0xb56a3c, feature:"frill", speed:1.35, alarm:20, call:"grunt", note:"Low browser; beak crops, dental batteries shear. Horns/frill: display and rival contests first, defense second." },
-  torosaurus: { name:"Torosaurus", plan:"quad", len:8.8, h:2.9, color:0x6f7a5e, accent:0xc2a15a, feature:"frill-long", speed:1.3, alarm:20, call:"grunt", note:"Rare, huge fenestrated frill. Whether it is its own genus or an old Triceratops is still argued — our journal says so." },
+  torosaurus: { name:"Torosaurus", plan:"quad", len:8.8, h:2.9, color:0x6f7a5e, accent:0xc2a15a, feature:"frill-long", speed:1.3, alarm:20, call:"grunt", note:"Rare, with a huge frill pierced by two great windows. Whether it is its own genus or a very old Triceratops is still argued." },
   leptoceratops: { name:"Leptoceratops", plan:"quad", len:2.0, h:0.9, color:0xa8895a, accent:0x7a9a5e, feature:"frill-small", speed:1.6, alarm:14, call:"chirp", note:"Small hornless ceratopsian, ~2 m; probably browsed low and bolted for cover." },
   edmontosaurus: { name:"Edmontosaurus", plan:"quad", len:12, h:3.4, color:0x7a7a52, accent:0xd9c9a3, feature:"duckbill", speed:1.7, alarm:26, flee:true, call:"honk", note:"Enormous duck-billed hadrosaur, among the commonest Hell Creek herbivores; likely herds/family groups. Healed T. rex bite on a tail proves it was hunted alive." },
   ankylosaurus: { name:"Ankylosaurus", plan:"quad", len:7.5, h:1.7, color:0x55503e, accent:0x8a7a52, feature:"armor-club", speed:0.8, alarm:12, call:"groan", note:"Heavily armored low browser with a fused tail club; scant fossils, unhurried. Nearly impossible to startle." },
   pachycephalosaurus: { name:"Pachycephalosaurus", plan:"biped", len:4.5, h:1.9, color:0x9a6a48, accent:0xe8dcc0, feature:"dome", speed:2.0, alarm:16, flee:true, call:"bark", note:"Dome skull up to ~22 cm thick; combat injuries fit flank-butting/display more than head-on ramming." },
   thescelosaurus: { name:"Thescelosaurus", plan:"biped", len:3.4, h:1.2, color:0x6e8a4e, accent:0xd9c98a, feature:"beak", speed:2.6, alarm:15, flee:true, call:"chirp", note:"Small beaked ornithopod, common in the record; quick, everywhere — the tutorial animal." },
   struthiomimus: { name:"Struthiomimus", plan:"biped", len:4.2, h:2.0, color:0xb09a72, accent:0x5e4a32, feature:"ostrich", speed:3.4, alarm:24, flee:true, call:"trill", note:"Ostrich-mimic ornithomimid (S. sedens in Hell Creek); long legs, toothless beak, likely omnivore. Skittish flock." },
-  anzu: { name:"Anzu", plan:"biped", len:3.5, h:1.8, color:0x5e4a6e, accent:0xd9a83c, feature:"crest-beak", speed:2.2, alarm:16, flee:true, call:"trill", note:"Caenagnathid 'chicken from hell': crest, toothless beak, feathered arms (inference from relatives)." },
-  tyrannosaurus: { name:"Tyrannosaurus rex", plan:"theropod", len:12, h:3.8, color:0x6e4f36, accent:0x3e2f22, feature:"rex", speed:1.9, alarm:30, predator:true, call:"rumble", note:"Solitary apex predator, bone-crushing jaws. Crepuscular patrols are inference; no roar — low closed-mouth rumble is the archosaur-consistent guess." },
-  dakotaraptor: { name:"Dakotaraptor", plan:"theropod", len:5.5, h:1.9, color:0x7a4a34, accent:0xd98a4e, feature:"raptor", speed:3.0, alarm:20, predator:true, call:"hiss", note:"Giant dromaeosaur, feathered (quill knobs on the arm). Pair hunting is inference." },
-  acheroraptor: { name:"Acheroraptor", plan:"theropod", len:2.3, h:0.9, color:0x8a5e3a, accent:0xe0b06a, feature:"raptor", speed:3.2, alarm:14, predator:true, nocturnal:true, call:"chirp", note:"Small velociraptorine, common teeth in Hell Creek; dusk/night hunter here is inference." },
-  quetzalcoatlus: { name:"Giant azhdarchid", plan:"pterosaur", len:6, h:3.2, color:0xc2b096, accent:0xa8432e, feature:"wings", speed:2.4, alarm:22, soar:true, call:"croak", note:"Azhdarchid pterosaur, giraffe-tall on the ground, ~10 m wingspan. Hell Creek material is fragmentary; Quetzalcoatlus itself is Texan — labelled inference." },
+  anzu: { name:"Anzu", plan:"biped", len:3.5, h:1.8, color:0x5e4a6e, accent:0xd9a83c, feature:"crest-beak", speed:2.2, alarm:16, flee:true, call:"trill", note:"Caenagnathid 'chicken from hell': crest, toothless beak, and feathered arms like its close relatives." },
+  tyrannosaurus: { name:"Tyrannosaurus rex", plan:"theropod", len:12, h:3.8, color:0x6e4f36, accent:0x3e2f22, feature:"rex", speed:1.9, alarm:30, predator:true, call:"rumble", note:"Solitary apex predator with bone-crushing jaws. It does not roar — a low, closed-mouth rumble fits its living relatives, birds and crocodylians." },
+  dakotaraptor: { name:"Dakotaraptor", plan:"theropod", len:5.5, h:1.9, color:0x7a4a34, accent:0xd98a4e, feature:"raptor", speed:3.0, alarm:20, predator:true, call:"hiss", note:"Giant dromaeosaur, feathered — quill knobs on the arm prove it. It may have hunted in pairs." },
+  acheroraptor: { name:"Acheroraptor", plan:"theropod", len:2.3, h:0.9, color:0x8a5e3a, accent:0xe0b06a, feature:"raptor", speed:3.2, alarm:14, predator:true, nocturnal:true, call:"chirp", note:"Small velociraptorine; its teeth are common in Hell Creek. A hunter of dusk and night." },
+  quetzalcoatlus: { name:"Giant azhdarchid", plan:"pterosaur", len:6, h:3.2, color:0xc2b096, accent:0xa8432e, feature:"wings", speed:2.4, alarm:22, soar:true, call:"croak", note:"Azhdarchid pterosaur, giraffe-tall on the ground, with a wingspan near ten meters. Hell Creek bones of its kind are fragmentary; the famous Quetzalcoatlus itself comes from Texas." },
   borealosuchus: { name:"Borealosuchus", plan:"croc", len:3.2, h:0.6, color:0x42543a, accent:0x2e3d2a, feature:"snout", speed:0.7, alarm:12, aquatic:true, call:"bellow", note:"Common Hell Creek crocodylian; basking and ambush stillness, like living relatives." },
   basilemys: { name:"Basilemys", plan:"turtle", len:1.5, h:0.6, color:0x6e6a42, accent:0xa8894e, feature:"shell", speed:0.35, alarm:8, call:"softgrunt", note:"Thick-shelled terrestrial tortoise-like turtle, ~1.5 m; slow riverbank presence." },
   alphadon: { name:"Alphadon", plan:"mammal", len:0.5, h:0.25, color:0x9a8a7a, accent:0xe8dcc8, feature:"ears", speed:1.8, alarm:10, flee:true, nocturnal:true, call:"chirp", note:"Opossum-like early mammal; nocturnal forest floor, findable after dark." },
-  avisaurus: { name:"Avisaurus", plan:"bird", len:0.9, h:0.5, color:0x3e5a7a, accent:0xe0a83c, feature:"wings-small", speed:4.5, alarm:18, flock:true, call:"trill", note:"Early bird of the canopy; dawn chorus and dusk flocks are inference from living birds." },
+  avisaurus: { name:"Avisaurus", plan:"bird", len:0.9, h:0.5, color:0x3e5a7a, accent:0xe0a83c, feature:"wings-small", speed:4.5, alarm:18, flock:true, call:"trill", note:"Early bird of the canopy, with a dawn chorus and dusk flocks, much like living birds." },
   gar: { name:"Gar", plan:"fish", len:1.2, h:0.3, color:0x4e6e5e, accent:0xc2c98a, feature:"snout-fish", speed:1.2, alarm:6, aquatic:true, call:null, note:"Armored river fish; surface rolls and jumps at dusk." },
 };
 const AGE_SCALE = { adult: 1, juvenile: 0.55, baby: 0.3 };
+// Optional field tasks (Akito, Dec 28): goals to wander toward, never
+// gates. No timers, no failure, no required order — the journal stamps
+// each one when life in the valley happens to satisfy it.
+export const FIELD_TASKS = [
+  { id: "follow-tracks", title: "Follow fresh tracks", hint: "Three-toed prints lead northeast from where you start. Walk the sign." },
+  { id: "photo-triceratops", title: "Photograph a Triceratops", hint: "Camera up, animal in the frame, big round shutter. Dawn grazing light is kind." },
+  { id: "sketch-animal", title: "Sketch an animal", hint: "Get within a respectful distance and tap Sketch (E)." },
+  { id: "identify-tree", title: "Identify a tree", hint: "Walk up to a tree and tap it. What kind is it?" },
+  { id: "identify-flower", title: "Identify a flower", hint: "Tap a flower patch in a clearing and learn its name." },
+  { id: "photo-golden", title: "Photograph an animal at dawn or dusk", hint: "Camp can rest you to first or last light. Any animal in frame counts." },
+  { id: "find-nest", title: "Find the nesting levee", hint: "Egg mounds on sandy ground. Tread softly; tap Examine nest (E)." },
+  { id: "photo-bird-fish", title: "Photograph a bird or a fish", hint: "Avisaurus in the canopy, gar rolling in the river at dusk." },
+  { id: "rain-watch", title: "Watch an animal in the rain", hint: "Stay out when weather rolls in and keep an animal in sight." },
+  { id: "hear-rex", title: "Hear the Tyrannosaurus", hint: "The deepest call in the valley, mostly toward dusk. Listen before you look." },
+  { id: "find-rex", title: "Find the Tyrannosaurus", hint: "Only two in the whole valley. Follow the rumble and the footfalls." },
+  { id: "photo-rex", title: "Photograph the Tyrannosaurus", hint: "In frame, shutter clicked, journal stamped. Then back away slowly." },
+];
 // T. rex posture (research): horizontal spine balanced over hips,
 // head held up on an S-neck above hip height, stiff tail as
 // counterbalance — never low/leaning. Juveniles gracile, longer legs.
@@ -150,20 +167,45 @@ export class Engine {
     this.clock = new Clock({ dayLengthMinutes: world.dayLengthMinutes ?? 20,
       startTime: params.time != null ? parseFloat(params.time) : (world.startTime ?? 0.32), speed });
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Quality tiers (Akito's Moto G Play XT2413V, Adreno 610, 4 GB:
+    // white screen with audio running = GPU/context failure under a
+    // DPR-2 MSAA framebuffer + ~30k always-drawn instances + shadow
+    // pass). Low-end Android gets a readable world, not a white one:
+    // capped pixel ratio, no MSAA, small shadows, thinner vegetation,
+    // shorter fog. ?quality=low|med|high overrides; a watchdog steps
+    // down further if frames still come back white.
+    this.quality = this._detectQuality(params);
+    const q = this.quality;
+    this.renderer = new THREE.WebGLRenderer({ canvas,
+      antialias: q.tier === "high", powerPreference: q.tier === "low" ? "low-power" : "high-performance",
+      failIfMajorPerformanceCaveat: false });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.pixelRatio));
+    this.renderer.setClearColor(0x87b5d9, 1); // never white, even if a shader dies
+    this.renderer.shadowMap.enabled = q.shadows > 0;
+    this.renderer.shadowMap.type = q.tier === "high" ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this._glInfo = this._probeGL();
+    canvas.addEventListener("webglcontextlost", e => {
+      e.preventDefault();
+      this._glDiagnostic("Graphics context lost — the GPU ran out of room. " +
+        "Reloading once at safer settings…");
+      try {
+        if (!sessionStorage.getItem("terra-gl-retry")) {
+          sessionStorage.setItem("terra-gl-retry", "1");
+          localStorage.setItem("terra-quality", "low");
+          setTimeout(() => location.reload(), 900);
+        }
+      } catch {}
+    });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0xc4dcee, 180, 1150);
-    this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, 4000);
+    this.scene.fog = new THREE.Fog(0xc4dcee, 180, q.fogFar);
+    this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, q.tier === "low" ? 1800 : 4000);
 
     this.sun = new THREE.DirectionalLight(0xffffff, 2.6);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(q.shadows || 512, q.shadows || 512);
     Object.assign(this.sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 600 });
     this.sun.shadow.bias = -0.0006;
     this.scene.add(this.sun, this.sun.target);
@@ -175,7 +217,7 @@ export class Engine {
     this.lampOn = false; this.caveDark = 0; this.inCave = false;
     this.baseWaterLevel = this.heightfield.waterLevel;
     this.weather = { state: "clear", t: 140 + Math.random() * 160, intensity: 0, cloud: 0, rise: 0, wash: 0 };
-    this.fieldGuide = {}; this.camp = null;
+    this.fieldGuide = {}; this.camp = null; this.tasks = {}; this.journalNew = 0; this._toastQueue = [];
     this._buildSky(); this._buildTerrain(); this._buildWater(); this._buildVegetation(); this._buildHabitats(); this._buildCave(); this._buildPlayer(); this._initInventory(); this._buildFauna(); this._buildSmallLife(); this._buildFlowers(); this._buildWeather(); this._buildNestLife();
     this._visited = new Set(); this._discovered = new Set(); this._mapOpen = false;
     this.audio = new TerraAudio((state, muted) => this.hud?.setAudioState?.(state, muted));
@@ -226,9 +268,12 @@ export class Engine {
       if (Array.isArray(c.visited)) this._visited = new Set(c.visited);
       if (Array.isArray(c.discovered)) this._discovered = new Set(c.discovered);
       if (c.fieldGuide) this.fieldGuide = c.fieldGuide;
+      if (c.tasks) this.tasks = c.tasks;
+      if (c.journalNew) this.journalNew = c.journalNew;
       if (c.weather) Object.assign(this.weather, c.weather);
       if (c.camp) this._placeCamp(c.camp.x, c.camp.z, false);
     }
+    this._syncTasksFromGuide(); this._syncJournalBadge();
     this._snapPlayerToGround();
     this._markVisited(true);
     if (Math.hypot(this.player.pos.x - this.spawn.x, this.player.pos.z - this.spawn.z) > 220)
@@ -260,9 +305,97 @@ export class Engine {
       equipped: this.equipped, notes: this.notes || "", photos: this.photos || [],
       appearance: this.appearance, seenGear: [...(this._seenGear || [])],
       visited: [...(this._visited || [])], discovered: [...(this._discovered || [])],
-      fieldGuide: this.fieldGuide || {}, weather: this.weather, camp: this.camp,
+      fieldGuide: this.fieldGuide || {}, tasks: this.tasks || {}, journalNew: this.journalNew || 0, weather: this.weather, camp: this.camp,
     }, plugins: {} });
     if (ok && this.hud) this.hud.flashSaved();
+  }
+
+
+  // --- Graphics quality / low-end Android robustness (hc00016) ---
+  _detectQuality(params = {}) {
+    const tiers = {
+      low:  { tier: "low",  pixelRatio: 1.25, shadows: 512,  density: 0.32, fogFar: 900 },
+      med:  { tier: "med",  pixelRatio: 1.5,  shadows: 1024, density: 0.6,  fogFar: 950 },
+      high: { tier: "high", pixelRatio: 2,    shadows: 1024, density: 1,    fogFar: 1150 },
+    };
+    let want = params.quality;
+    try { want = want || localStorage.getItem("terra-quality"); } catch {}
+    if (tiers[want]) return { ...tiers[want], reason: "override" };
+    const ua = navigator.userAgent || "";
+    const android = /Android/i.test(ua);
+    const mem = navigator.deviceMemory || 0;          // Chrome Android reports this
+    const cores = navigator.hardwareConcurrency || 8;
+    const coarse = matchMedia?.("(pointer: coarse)")?.matches;
+    // Moto G Play class: Android + <=4 GB RAM or <=4 cores -> low.
+    // Any other phone/tablet -> med. Desktop -> high.
+    if (android && (mem > 0 && mem <= 4 || cores <= 4))
+      return { ...tiers.low, reason: `android mem=${mem} cores=${cores}` };
+    if (android || coarse) return { ...tiers.med, reason: android ? "android" : "touch" };
+    return { ...tiers.high, reason: "desktop" };
+  }
+  _probeGL() {
+    try {
+      const gl = this.renderer.getContext();
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      return { renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "unknown",
+        version: gl.getParameter(gl.VERSION), maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+    } catch { return { renderer: "unknown" }; }
+  }
+  _glDiagnostic(msg) {
+    let el = document.getElementById("terra-gl-diagnostic");
+    if (!el) {
+      el = document.createElement("div"); el.id = "terra-gl-diagnostic";
+      el.style.cssText = "position:fixed;inset:auto 12px 12px 12px;z-index:9999;background:rgba(20,26,18,.94);" +
+        "color:#f3ecd9;border:1px solid #e8b34b;border-radius:14px;padding:14px 16px;font:600 15px/1.5 system-ui";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg + ` (quality: ${this.quality?.tier}, GPU: ${this._glInfo?.renderer || "?"})`;
+    el.hidden = false;
+  }
+  // White-frame watchdog: sample the framebuffer right after render.
+  // Three near-white frames in a row = shader/context failure on this
+  // GPU: step down (pixel ratio, shadows, custom shaders) and say so,
+  // instead of leaving a silent white screen with sound.
+  _glWatchdog() {
+    if (this._glOk) return;
+    this._glFrames = (this._glFrames || 0) + 1;
+    if (this._glFrames < 3 || this._glFrames % 3) return;
+    try {
+      const gl = this.renderer.getContext();
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      const px = new Uint8Array(4); let white = 0, n = 0;
+      for (const [fx, fy] of [[0.5,0.5],[0.25,0.6],[0.75,0.6],[0.5,0.3],[0.5,0.8]]) {
+        gl.readPixels(Math.floor(w*fx), Math.floor(h*fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        n++; if (px[0] > 242 && px[1] > 242 && px[2] > 242) white++;
+      }
+      this._glSample = { white, n };
+      if (white < n) { this._glOk = true; return; } // a real frame rendered
+      this._glWhite = (this._glWhite || 0) + 1;
+      if (this._glWhite >= 3) this._glStepDown();
+    } catch { this._glOk = true; }
+  }
+  _glStepDown() {
+    this._glWhite = 0; this._glFrames = 0;
+    const step = (this._glStep = (this._glStep || 0) + 1);
+    try { localStorage.setItem("terra-quality", "low"); } catch {}
+    if (step === 1) {
+      this.renderer.setPixelRatio(1); this.resize();
+      this.renderer.shadowMap.enabled = false; this.sun.castShadow = false;
+      this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+      this._glDiagnostic("The world was not drawing on this GPU, so graphics were simplified (lower resolution, shadows off).");
+    } else if (step === 2) {
+      // Replace custom shaders with plain materials; drop wind sway.
+      if (this.sky) this.sky.material = new THREE.MeshBasicMaterial({ color: 0x6fa8d8, side: THREE.BackSide, fog: false });
+      if (this.waterMesh) this.waterMesh.material = new THREE.MeshBasicMaterial({ color: 0x2e6f8e, transparent: true, opacity: 0.8 });
+      this.scene.traverse(o => { if (o.material?.onBeforeCompile) {
+        o.material.onBeforeCompile = () => {}; o.material.customProgramCacheKey = () => "plain";
+        o.material.needsUpdate = true; } });
+      this._glDiagnostic("Still not drawing — custom shaders replaced with plain materials.");
+    } else {
+      this._glOk = true;
+      this._glDiagnostic("Graphics are blocked on this device/browser. Sound and controls still work; " +
+        "try closing other tabs, updating Chrome, or adding ?quality=low to the address.");
+    }
   }
 
   resize() {
@@ -545,9 +678,57 @@ export class Engine {
   }
   // --- Field guide completion: seen / sketched / photographed per species.
   _markGuide(species, kind) {
-    if (!species || !SPECIES[species]) return;
+    if (!species || !SPECIES[species]) return false;
     const e = this.fieldGuide[species] ||= {};
-    if (!e[kind]) { e[kind] = this.clock.day; if (kind !== "seen") this.save(); }
+    if (e[kind]) return false;
+    e[kind] = this.clock.day;
+    if (!this.hud?.journalOpen?.()) { this.journalNew = (this.journalNew || 0) + 1; this._syncJournalBadge(); }
+    if (species === "tyrannosaurus" && kind === "seen") this._completeTask("find-rex");
+    if (kind !== "seen") this.save();
+    return true;
+  }
+  // --- Field tasks: optional goals, stamped in the journal. ---
+  _completeTask(id, quiet = false) {
+    const t = FIELD_TASKS.find(x => x.id === id);
+    if (!t || this.tasks[id]) return false;
+    this.tasks[id] = this.clock.day;
+    if (!this.hud?.journalOpen?.()) { this.journalNew = (this.journalNew || 0) + 1; this._syncJournalBadge(); }
+    if (!quiet) this._toast(`✓ Field task complete: ${t.title} — stamped in your journal`);
+    this.save();
+    return true;
+  }
+  _toast(msg) {
+    if ((this._verbMsgT || 0) > 0) { this._toastQueue.push(msg); return; }
+    this._verbMsg = msg; this._verbMsgT = 5;
+  }
+  _syncJournalBadge() { this.hud?.setJournalBadge?.(this.journalNew || 0); }
+  // Credit tasks an existing save already earned, silently.
+  _syncTasksFromGuide() {
+    const g = this.fieldGuide || {}, day = this.clock.day;
+    if (g.triceratops?.photographed && !this.tasks["photo-triceratops"]) this.tasks["photo-triceratops"] = g.triceratops.photographed;
+    if (Object.values(g).some(e => e.sketched) && !this.tasks["sketch-animal"]) this.tasks["sketch-animal"] = day;
+    if ((g.avisaurus?.photographed || g.gar?.photographed) && !this.tasks["photo-bird-fish"]) this.tasks["photo-bird-fish"] = day;
+    if (g.tyrannosaurus?.seen && !this.tasks["find-rex"]) this.tasks["find-rex"] = g.tyrannosaurus.seen;
+    if (g.tyrannosaurus?.photographed && !this.tasks["photo-rex"]) this.tasks["photo-rex"] = g.tyrannosaurus.photographed;
+  }
+  fieldTaskData() {
+    const list = FIELD_TASKS.map(t => ({ ...t, doneDay: this.tasks[t.id] || null }));
+    return { list, done: list.filter(t => t.doneDay).length,
+      suggested: list.find(t => !t.doneDay) || null };
+  }
+  journalHomeData() {
+    const guide = this.fieldGuideData(), recent = [];
+    for (const g of guide) {
+      if (g.photographed) recent.push({ day: g.photographed, text: `Photographed ${g.name}` });
+      if (g.sketched) recent.push({ day: g.sketched, text: `Sketched ${g.name}` });
+      if (g.seen) recent.push({ day: g.seen, text: `First saw ${g.name}` });
+    }
+    recent.sort((a, b) => b.day - a.day);
+    return { tasks: this.fieldTaskData(), recent: recent.slice(0, 5),
+      seen: guide.filter(g => g.seen).length, total: guide.length,
+      sketched: guide.filter(g => g.sketched).length,
+      photographed: guide.filter(g => g.photographed).length,
+      places: this._discovered?.size || 0, day: this.clock.day, phase: this.clock.phase };
   }
   fieldGuideData() {
     return Object.entries(SPECIES).map(([id, sp]) => ({
@@ -620,8 +801,10 @@ export class Engine {
       const model = sp === "triceratops" ? this._triceratopsModel("baby", 900 + i)
         : this._animalModel(sp, "baby", 900 + i);
       this.scene.add(model.group);
-      this._hatchlings.push({ ...model, sp, cx: hab.x + (hash2(i,601)-0.5)*22,
-        cz: hab.z + (hash2(i,602)-0.5)*22, ph: i * 1.37 });
+      const hx = hab.x + (hash2(i,601)-0.5)*22, hz = hab.z + (hash2(i,602)-0.5)*22;
+      this._hatchlings.push({ ...model, sp, cx: hx, cz: hz, ph: i * 1.37,
+        x: hx, z: hz, tx: hx, tz: hz, heading: hash2(i,603) * Math.PI * 2,
+        state: "pause", t: hash2(i,604) * 4, phase: 0, speed: 0 });
     });
   }
   _nestSeasonText() {
@@ -636,15 +819,46 @@ export class Engine {
       egg.visible = d <= 4;
       const s = d <= 2 ? 1 : 0.72; egg.scale.set(s, 1.25 * s, s);
     }
-    const t = performance.now() / 1000;
     for (const h of this._hatchlings || []) {
       h.group.visible = d >= 3;
       if (!h.group.visible) continue;
-      const wander = 2 + prog * 9;
-      const x = h.cx + Math.sin(t * 0.11 + h.ph) * wander;
-      const z = h.cz + Math.cos(t * 0.09 + h.ph * 1.7) * wander;
-      h.group.position.set(x, this.heightfield.heightAt(x, z), z);
-      h.group.rotation.y = Math.atan2(Math.cos(t * 0.11 + h.ph), -Math.sin(t * 0.09 + h.ph * 1.7));
+      // Purposeful baby wander (Akito: backwards, aimless at the mounds):
+      // pick a spot near the nest, walk to it FACING the direction of
+      // travel (model front is -Z, so heading = atan2(-vx,-vz)), pause
+      // and peck, then choose the next spot. No Lissajous drift.
+      const wander = 2.5 + prog * 9;
+      h.t -= dt;
+      if (h.state === "pause") {
+        h.speed = Math.max(0, h.speed - dt * 1.2);
+        if (h.t <= 0) {
+          const a = Math.random() * Math.PI * 2, r = wander * (0.3 + Math.random() * 0.7);
+          h.tx = h.cx + Math.cos(a) * r; h.tz = h.cz + Math.sin(a) * r;
+          h.state = "walk"; h.t = 14;
+        }
+      } else {
+        const dx = h.tx - h.x, dz = h.tz - h.z, dist = Math.hypot(dx, dz);
+        if (dist < 0.35 || h.t <= 0) { h.state = "pause"; h.t = 2.5 + Math.random() * 5; }
+        else {
+          const desired = Math.atan2(-dx, -dz);
+          let dh = Math.atan2(Math.sin(desired - h.heading), Math.cos(desired - h.heading));
+          h.heading += Math.max(-1.6 * dt, Math.min(1.6 * dt, dh)); // turn, then walk
+          const align = Math.max(0, Math.cos(dh));
+          h.speed = Math.min(0.55 + prog * 0.35, h.speed + dt * 0.8) * (0.25 + 0.75 * align);
+          h.x += -Math.sin(h.heading) * h.speed * dt;
+          h.z += -Math.cos(h.heading) * h.speed * dt;
+        }
+      }
+      h.phase += h.speed * dt * 7;
+      const swing = Math.min(1, h.speed / 0.4) * 0.5;
+      (h.legs || []).forEach((leg, li) => {
+        leg.hip.rotation.x = Math.sin(h.phase + (li % 2) * Math.PI) * swing;
+        leg.knee.rotation.x = Math.max(0, -Math.cos(h.phase + (li % 2) * Math.PI)) * swing * 0.7;
+      });
+      if (h.neck) h.neck.rotation.x = h.state === "pause"
+        ? -0.35 + Math.sin(performance.now() / 1000 * 2.2 + h.ph) * 0.16 : -0.08; // pecking
+      if (h.tail) h.tail.rotation.y = Math.sin(performance.now() / 1000 * 1.8 + h.ph) * 0.18;
+      h.group.position.set(h.x, this.heightfield.heightAt(h.x, h.z), h.z);
+      h.group.rotation.y = h.heading;
       h.group.scale.setScalar(h.scale * (0.55 + prog * 0.85));
     }
     if (this.campFire) {
@@ -732,7 +946,7 @@ export class Engine {
     // riparian corridors along every water body, sparse badlands.
     // accept() may return a probability 0..1.
     const hf = this.heightfield, dummy = new THREE.Object3D(), col = new THREE.Color();
-    const dens = Math.min(2.2, (hf.size / 2048) ** 2 * 0.82); // keep density as world grows
+    const dens = Math.min(2.2, (hf.size / 2048) ** 2 * 0.82) * (this.quality?.density ?? 1); // keep density as world grows; low-end GPUs get a thinner forest
     const cave = this.world.cave;
     const inCaveDisc = (x, z) => cave && Math.hypot(x - cave.x, z - cave.z) < (cave.floorRadius ?? 58) + 4;
     // Grazing clearings: herds crop/break down tall growth where they
@@ -753,14 +967,30 @@ export class Engine {
       return out;
     };
     const inst = (geo, mat, spots, yFn, colorFn, shadow = true) => {
-      const m = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
-      spots.forEach((s, i) => {
-        dummy.position.set(s.x, yFn(s), s.z); dummy.rotation.set(s.tilt || 0, s.r, (s.tilt || 0) * 0.7);
-        dummy.scale.set(s.s, s.s * (s.sy || 1), s.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
-        if (colorFn) m.setColorAt(i, colorFn(s, col));
-      });
-      m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true;
-      this.scene.add(m); return m;
+      // Quadrant-split: one world-spanning InstancedMesh can never be
+      // frustum-culled, so every tree/fern vertex-shades every frame on
+      // mobile GPUs. Four quadrant meshes cull ~3/4 of that work.
+      let first = null;
+      const CELL = 768; // 4x4 grid over the 3 km world: real culling
+      const cells = new Map();
+      for (const sp of spots) {
+        const key = Math.floor(sp.x / CELL) + ":" + Math.floor(sp.z / CELL);
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(sp);
+      }
+      for (const sub of cells.values()) {
+        if (!sub.length) continue;
+        const m = new THREE.InstancedMesh(geo, mat, sub.length);
+        sub.forEach((s, i) => {
+          dummy.position.set(s.x, yFn(s), s.z); dummy.rotation.set(s.tilt || 0, s.r, (s.tilt || 0) * 0.7);
+          dummy.scale.set(s.s, s.s * (s.sy || 1), s.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+          if (colorFn) m.setColorAt(i, colorFn(s, col));
+        });
+        m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true;
+        m.computeBoundingSphere();
+        this.scene.add(m); first = first || m;
+      }
+      return first;
     };
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1, flatShading: true });
     const leafMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
@@ -1192,7 +1422,7 @@ export class Engine {
   showTips() { this.hud?.hideControls?.(); this.hud?.showTips?.(); }
   toggleMap(force) {
     const open = force === undefined ? !this._mapOpen : !!force;
-    if (open) this.closeAllViews("map");
+    if (open) { this.closeAllViews("map"); this.clearInputState(); this.setRunToggle(false); }
     this._mapOpen = open;
     this.hud?.setMapOpen?.(open);
     if (open) this._drawMap();
@@ -1265,8 +1495,8 @@ export class Engine {
     this._seenGear?.add(id);
     const hints = {
       binoculars: "Binoculars: drag anywhere to pan, pinch or tap + to zoom. The readout names places and distances. Tap ✕ Exit to put them down.",
-      camera: "Camera: drag anywhere to aim, pinch or tap + to zoom, tap ● Photo. Photos go into your Journal. Tap ✕ Exit to put it down.",
-      journal: "Journal: write notes here; your photos and sketches are kept with them, saved on this device.",
+      camera: "Camera: drag to aim, pinch or tap + to zoom, then tap the big round shutter (Space/Enter on a keyboard). The photo lands in your Journal. ✕ Exit puts it down.",
+      journal: "Journal: your field tasks, discoveries, photos, sketches, and notes — the record of the expedition, saved on this device.",
       lamp: "Lamp on: light for caves and night. Tap Lamp again to turn it off.",
       camp: "Camp kit: pitch camp on dry land and rest until dawn or dusk. Animals move on while you sleep.",
     };
@@ -1280,8 +1510,13 @@ export class Engine {
     else if (id === "camp") this.openCamp();
     else if (id === "journal") {
       const opening = !this.hud?.journalOpen?.();
-      if (opening) this.closeAllViews("journal");
-      this.hud?.toggleJournal?.(this.notes, this.photos, n => { this.notes = n; this.save(); }, undefined, this._herdHint(), this.fieldGuideData());
+      if (opening) {
+        this.closeAllViews("journal");
+        this.clearInputState(); this.setRunToggle(false); // reading = standing still
+        this.journalNew = 0; this._syncJournalBadge();
+      }
+      this.hud?.toggleJournal?.(this.notes, this.photos, n => { this.notes = n; this.save(); },
+        undefined, this._herdHint(), this.fieldGuideData(), this.journalHomeData());
       this.updateGearVisibility();
     }
   }
@@ -1327,6 +1562,7 @@ export class Engine {
   toggleCameraView() {
     this.cameraView = !this.cameraView;
     this.clearInputState();
+    if (this.cameraView) this.setRunToggle(false); // aiming = standing still; run never sticks
     if (this.camZoom == null) this.camZoom = 0;
     this.camera.fov = this.cameraView ? this.camLevels()[this.camZoom].fov : 58;
     this.camera.updateProjectionMatrix();
@@ -1382,20 +1618,78 @@ export class Engine {
       this.gearMeshes.binoculars.position.y = this.binoculars ? 0.62 : 0.30; // raise to eyes
     this.updateGearVisibility();
   }
+  // Subject truly in frame: project each visible animal into the
+  // viewfinder; credit only what the photograph actually contains,
+  // nearest the center. A herd behind you earns nothing.
+  _photoSubject() {
+    const v = new THREE.Vector3();
+    let best = null;
+    for (const herd of this.herds || []) {
+      if ((herd.playerDist ?? 999) > 220) continue;
+      for (const m of herd.members) {
+        if (!m.group.visible) continue;
+        v.copy(m.pos); v.y = this.heightfield.heightAt(m.pos.x, m.pos.z) + (herd.sp?.h || 1) * 0.55;
+        const dist = v.distanceTo(this.camera.position);
+        if (dist > 200) continue;
+        v.project(this.camera);
+        if (v.z > 1 || Math.abs(v.x) > 0.92 || Math.abs(v.y) > 0.92) continue;
+        const score = Math.hypot(v.x, v.y) + dist / 900;
+        if (!best || score < best.score) best = { herd, score, dist: Math.round(dist) };
+      }
+    }
+    return best;
+  }
+  _placeName() {
+    let best = null;
+    for (const lm of this._landmarks())
+      { const d = Math.hypot(lm.x - this.player.pos.x, lm.z - this.player.pos.z);
+        if (d < 200 && (!best || d < best.d)) best = { name: lm.name, d }; }
+    if (best) return best.name;
+    return { river: "the river", floodplain: "the floodplain", forest: "the deep forest",
+      woodland: "the woodland edge", riparian: "the creek bank", swamp: "the swamp",
+      badlands: "the badlands fringe" }[this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z)] || "the valley";
+  }
+  _weatherWord() {
+    const w = this.weather;
+    if (w.state === "rain") return w.storm ? "thunderstorm" : "rain";
+    if ((w.riverFog || 0) > 0.35) return "river fog";
+    if ((w.haze || 0) > 0.35) return "heat haze";
+    return { overcast: "overcast", clearing: "clearing skies", clear: "clear sky" }[w.state] || "clear sky";
+  }
   capturePhoto() {
+    if (!this.cameraView) return;
     try {
+      this.audio?.shutter?.();
       this.renderer.render(this.scene, this.camera);
       const src = this.renderer.domElement;
       const cv = document.createElement("canvas");
-      cv.width = 320; cv.height = Math.round(320 * src.height / src.width);
+      cv.width = 384; cv.height = Math.round(384 * src.height / src.width);
       cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height);
-      let label = `${this.clock.phase} · Day ${this.clock.day} · ${this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z)}`;
-      { const n = this._nearestHerd();
-        if (n && n.d < 90) { label += " · " + n.herd.label; this._markGuide(n.herd.species, "photographed"); } }
-      this.photos.unshift({ img: cv.toDataURL("image/jpeg", 0.72), label });
+      const img = cv.toDataURL("image/jpeg", 0.74);
+      const subj = this._photoSubject();
+      const phase = this.clock.phase, place = this._placeName(), weather = this._weatherWord();
+      const subjectName = subj ? (subj.herd.sp?.name || subj.herd.label) : null;
+      const label = `${subjectName ? subjectName + " · " : ""}${phase}, Day ${this.clock.day} · ${place} · ${weather}` +
+        (subj ? ` · ${subj.dist} m` : "");
+      this.photos.unshift({ img, label, subject: subjectName, species: subj?.herd.species || null,
+        phase, day: this.clock.day, place, weather });
       this.photos = this.photos.slice(0, 12);
-      this._verbMsg = "Photo saved to your journal — tap Journal to see it. " + label;
-      this._verbMsgT = 3.5;
+      this.lastPhoto = { subject: subjectName, species: subj?.herd.species || null, label };
+      const doneTasks = [];
+      if (subj) {
+        this._markGuide(subj.herd.species, "seen");
+        this._markGuide(subj.herd.species, "photographed");
+        const sp = subj.herd.species;
+        if (sp === "triceratops" && this._completeTask("photo-triceratops", true)) doneTasks.push("Photograph a Triceratops");
+        if ((phase === "dawn" || phase === "dusk") && this._completeTask("photo-golden", true)) doneTasks.push("Photograph an animal at dawn or dusk");
+        if ((sp === "avisaurus" || sp === "gar") && this._completeTask("photo-bird-fish", true)) doneTasks.push("Photograph a bird or a fish");
+        if (sp === "tyrannosaurus" && this._completeTask("photo-rex", true)) doneTasks.push("Photograph the Tyrannosaurus");
+      }
+      this.hud?.photoSaved?.(img, "✓ Saved to journal" + (subjectName ? " — " + subjectName : ""));
+      this._verbMsg = "📷 Photo saved to your journal" +
+        (subjectName ? `: ${subjectName}, ${subj.dist} m, ${phase} at ${place}` : ` — ${phase} at ${place}, ${weather}. No animal in frame`) +
+        (doneTasks.length ? ` · ✓ Field task complete: ${doneTasks.join("; ")}` : "");
+      this._verbMsgT = 5;
       this.save();
     } catch { this._verbMsg = "The camera shutter sticks. Try again"; this._verbMsgT = 3; }
   }
@@ -1406,7 +1700,7 @@ export class Engine {
       : herd.species === "gar" ? "Fish and small aquatic prey"
       : herd.species === "borealosuchus" ? "Fish, turtles, small dinosaurs"
       : herd.species === "alphadon" ? "Insects, eggs, small prey"
-      : herd.species === "avisaurus" ? "Insects and seeds (inference)"
+      : herd.species === "avisaurus" ? "Insects and seeds"
       : "Plants — browser/grazer";
     const ages = herd.members.map(m => m.age);
     const group = herd.members.length === 1 ? `Solitary ${ages[0]}`
@@ -1441,8 +1735,8 @@ export class Engine {
       temperament: sp.predator ? "Apex predator — give it room; it will shove, never kill (exploration rules)"
         : sp.flee ? "Skittish — approach slowly, crouching helps"
         : "Calm unless crowded — adults face you if alarmed",
-      evidence: sp.note || "Known from Hell Creek fossils.",
-      inference: "Its colors, voice, and daily rhythm are reasoned from living relatives — birds and crocodylians — and from the bones themselves. Plausible, not proven: that honesty is part of the exhibit.",
+      evidence: (sp.note || "Known from Hell Creek fossils.") +
+        " Its colors are unknown — pigments almost never fossilize — and its voice is reasoned from living birds and crocodylians.",
     };
   }
   floraCard(kind, dist) {
@@ -1460,7 +1754,7 @@ export class Engine {
       araucaria: ["Araucaria relative", "Emergent conifer, 20-30 m — long bare trunk, umbrella crown on top",
         "Upland landmark tree; heavy seeds feed ground animals",
         "Badlands fringe and uplands", "Whorled branches only near the top, stiff sharp leaves",
-        "Araucarian conifers were widespread in the Cretaceous; Hell Creek material is fragmentary, so this tree is labelled inference.",
+        "Araucarian conifers were widespread in the Cretaceous; Hell Creek material of them is fragmentary.",
         "The umbrella silhouette follows living Araucaria."],
       willow: ["Willow-like riparian tree", "8-14 m — leaning trunk, wide drooping crown over the water",
         "Bank shade, roots hold the shore, leaves drop into the creek",
@@ -1485,18 +1779,15 @@ export class Engine {
       bush: ["Flowering shrub", "Waist-to-head-high shrub at the forest edge",
         "Flowers for early pollinators, berries and browse at dinosaur height",
         "Forest edges and clearings", "Small leaves, scattered pale blooms",
-        "Angiosperm shrubs diversified through the Cretaceous; Hell Creek leaf floras are rich in them.",
-        "Which shrub species this is, we honestly cannot say from leaves alone."],
+        "Angiosperm shrubs diversified through the Cretaceous; Hell Creek leaf floras are rich in them. Which exact species this is, leaves alone cannot say."],
       flower: ["Wildflower field", "Heads 15-26 cm across on knee-to-waist stems",
         "Early flowers feeding beetles and other first pollinators",
         "Clearings in the floodplain forest", "Six petals around a golden center, in dense patches",
-        "Flowering plants were about 90% of Hell Creek flora; magnolia relatives bore large simple blooms.",
-        "Petal colors are a guess — pigments rarely fossilize."],
+        "Flowering plants were about 90% of Hell Creek flora; magnolia relatives bore large simple blooms. No one knows their colors — pigments almost never fossilize."],
       magnolia: ["Magnolia-like bloom", "Shrub flower 22-31 cm across, eight pale petals",
         "Beetle-pollinated; tough petals withstand clumsy visitors",
         "Flowering shrubs in clearings", "Large cupped white-pink petals, cone-like center",
-        "Magnoliid flowers and leaves are well documented in Late Cretaceous deposits.",
-        "Scent and exact petal count are inference."],
+        "Magnoliid flowers and leaves are well documented in Late Cretaceous deposits. Their scent is lost to time."],
       lily: ["Water lily", "Bloom 15-22 cm across on a pad up to 77 cm wide",
         "Shade and shelter for fish and frogs at the surface",
         "Ponds, lakes and quiet river edges", "Round pads with a notch, petals opening at the surface",
@@ -1517,14 +1808,17 @@ export class Engine {
         "Ground and low branches near cover", "Pecking, hopping, then a scattered flush",
         "Enantiornithine birds were diverse in the Late Cretaceous; Avisaurus is a Hell Creek example.",
         "This flock's exact species is a composite."],
-    }[kind] || ["Plant", "—", "—", "—", "—", "Hell Creek flora.", "Inference."];
+    }[kind] || ["Plant", "—", "—", "—", "—", "Hell Creek flora."];
     return { name: F[0], story: F[1] + ". " + F[4] + ".",
       now: `About ${Math.round(dist)} m away · ${this.clock.phase}, Day ${this.clock.day}`,
       labels: ["Size", "Role", "Where it grows", "Look for"],
       size: F[1], diet: F[2], group: F[3], temperament: F[4],
-      evidence: F[5], inference: F[6] };
+      evidence: F[5] };
   }
   openFloraCard(kind, dist) {
+    if (["broadleaf", "metasequoia", "araucaria", "willow", "palm", "treefern"].includes(kind))
+      this._completeTask("identify-tree");
+    if (["flower", "magnolia", "lily"].includes(kind)) this._completeTask("identify-flower");
     this.closeAllViews("species");
     this.clearInputState?.();
     this.hud?.showSpeciesCard?.(this.floraCard(kind, dist));
@@ -1758,7 +2052,7 @@ export class Engine {
     const flowers = []; // {x,y,z,stem,scale,petals,color,tilt}
     // Dense ground-level flower fields in clearings.
     let patches = 0; this._flowerPatchCenters = [];
-    for (let i = 0; i < 6000 && patches < 120; i++) {
+    for (let i = 0; i < 6000 && patches < Math.round(120 * (this.quality?.density ?? 1)); i++) {
       const cx = (hash2(i, 7, 991) - 0.5) * 2600, cz = (hash2(i, 13, 997) - 0.5) * 2600;
       const ch = this.heightfield.heightAt(cx, cz);
       if (ch < wl + 0.9 || ch > 24) continue;
@@ -2067,7 +2361,7 @@ export class Engine {
       m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m;
     };
     const ell = (parent, rx, ry, rz, mat, x, y, z) =>
-      add(parent, new THREE.SphereGeometry(1, 22, 16), mat, x, y, z, rx, ry, rz);
+      add(parent, new THREE.SphereGeometry(1, 14, 10), mat, x, y, z, rx, ry, rz);
     // Tapered segment between two joints — the anti-detachment primitive.
     const seg = (parent, ax, ay, az, bx, by, bz, r1, r2, mat) => {
       const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz);
@@ -2288,9 +2582,9 @@ export class Engine {
     };
     // Body: barrel torso, shoulder hump, hips. Front is local -Z.
     const body = new THREE.Group(); body.position.y = 1.72; g.add(body);
-    add(body, new THREE.SphereGeometry(1.55, 22, 16), hide, 0, 0, 0.25, 0.92, 0.88, 1.55);
-    add(body, new THREE.SphereGeometry(1.25, 20, 14), hide, 0, 0.22, -1.15, 0.95, 0.9, 1.0); // shoulders
-    add(body, new THREE.SphereGeometry(1.3, 20, 14), belly, 0, -0.55, 0.3, 0.85, 0.7, 1.4);
+    add(body, new THREE.SphereGeometry(1.55, 16, 12), hide, 0, 0, 0.25, 0.92, 0.88, 1.55);
+    add(body, new THREE.SphereGeometry(1.25, 14, 10), hide, 0, 0.22, -1.15, 0.95, 0.9, 1.0); // shoulders
+    add(body, new THREE.SphereGeometry(1.3, 14, 10), belly, 0, -0.55, 0.3, 0.85, 0.7, 1.4);
     // Tail: tapering segments, sways.
     const tail = new THREE.Group(); tail.position.set(0, 0.25, 2.35); body.add(tail);
     let tp = tail;
@@ -2318,7 +2612,7 @@ export class Engine {
       nm.rotation.x = Math.PI / 2.35;
     }
     const head = new THREE.Group(); neck.add(head);
-    add(head, new THREE.SphereGeometry(0.62, 20, 14), hide, 0, 0, -0.25, 0.82, 0.9, 1.25);
+    add(head, new THREE.SphereGeometry(0.62, 14, 10), hide, 0, 0, -0.25, 0.82, 0.9, 1.25);
     const beak = add(head, new THREE.ConeGeometry(0.30, 0.72, 8), hornMat, 0, -0.28, -1.05);
     beak.rotation.x = -Math.PI / 1.85;
     add(head, new THREE.SphereGeometry(0.42, 16, 12), hideDk, 0, -0.48, -0.55, 0.72, 0.42, 1.05); // jaw
@@ -2350,9 +2644,18 @@ export class Engine {
   }
   _updateFauna(dt) {
     if (!this.herds?.length) return;
-    for (const herd of this.herds) this._updateHerd(herd, dt);
+    // Distant herds think at 1/3 rate (dt scaled): 153 animals of brain
+    // + gait math every frame is mobile CPU spent where nobody can see.
+    this._faunaFrame = (this._faunaFrame || 0) + 1;
+    for (const herd of this.herds) {
+      const far = (herd.playerDist ?? 999) > 150;
+      if (far && (this._faunaFrame + (herd._phaseOff ??= Math.floor(Math.random() * 3))) % 3) continue;
+      this._updateHerd(herd, far ? dt * 3 : dt);
+    }
     const n = this._nearestHerd(); this.herd = n?.herd || this.herds[0];
     if (n && n.d < 65) this._markGuide(n.herd.species, "seen");
+    if (n && n.d < 80 && this.weather.state === "rain" && (this.weather.intensity || 0) > 0.35)
+      this._completeTask("rain-watch");
     // Distant-call sign: a low rumble direction hint, not a radar dot.
     this._callT = (this._callT ?? 20) - dt;
     if (this._callT <= 0) {
@@ -2408,9 +2711,10 @@ export class Engine {
     herd.playerDist = playerDist;
     const phaseNow = this.clock.phase;
     const nightHidden = herd.species === "alphadon" && !["dusk","night","dawn"].includes(phaseNow);
-    const visible = playerDist < 340 && !nightHidden;
+    const visDist = Math.min(340, Math.max(110, (sp.len || 4) * 30));
+    const visible = playerDist < visDist && !nightHidden;
     for (const m of herd.members) if (m.group.visible !== visible) m.group.visible = visible;
-    const shadow = playerDist < 170;
+    const shadow = playerDist < 120;
     if (herd._shadow !== shadow) { herd._shadow = shadow;
       for (const m of herd.members) m.group.traverse(o => { if (o.isMesh) o.castShadow = shadow; }); }
     const sleepingHerd = herd.behavior === "rest" || herd.behavior === "roost";
@@ -2473,12 +2777,12 @@ export class Engine {
     if (sp.flock) {
       const flying = herd.behavior === "soar";
       const hx = Math.sin(herd._flockHeading || 0), hz = Math.cos(herd._flockHeading || 0);
-      if (anchorMoving) herd._flockHeading = Math.atan2(dx, dz);
+      if (anchorMoving) herd._flockHeading = Math.atan2(-dx, -dz); // front -Z
       herd.members.forEach((m, i) => {
         if (flying) { // loose V trailing the leader, each bird its own line
           const back = i * 3.4, side = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2.6;
-          m.pos.x = herd.center.x - hx * back - hz * side;
-          m.pos.z = herd.center.z - hz * back + hx * side;
+          m.pos.x = herd.center.x + hx * back - hz * side; // behind leader
+          m.pos.z = herd.center.z + hz * back + hx * side;
           m.heading = herd._flockHeading || 0; m.speed = 6;
         } else { // perched cluster: fixed scattered spots, still
           const a = i * 2.399, r = 1.5 + (i % 4) * 1.6;
@@ -2930,15 +3234,19 @@ export class Engine {
         return;
       }
       if (/^(TEXTAREA|INPUT)$/.test(e.target?.tagName || "")) return; // typing notes
-      if (e.code.startsWith("Arrow") || e.code.startsWith("Page")) e.preventDefault();
-      if (e.code === "KeyV" || e.code === "Home") this.resetLook();
-      if ((this.binoculars || this.cameraView) && (e.code === "Equal" || e.code === "NumpadAdd"))
+      if (e.code.startsWith("Arrow")) e.preventDefault();
+      if (e.code === "KeyV") this.resetLook();
+      if ((this.binoculars || this.cameraView) && (e.code === "Equal"))
         this.binoculars ? this.setBinocZoom(1) : this.setCamZoom(1);
-      if ((this.binoculars || this.cameraView) && (e.code === "Minus" || e.code === "NumpadSubtract"))
+      if ((this.binoculars || this.cameraView) && (e.code === "Minus"))
         this.binoculars ? this.setBinocZoom(-1) : this.setCamZoom(-1);
       this.keys.add(e.code); if (e.code === "KeyC" && !e.repeat) this.setCrouch(!this.player.crouch);
       if (e.code === "KeyL" && !e.repeat) this.toggleLamp();
-      if (e.code === "Space" && !e.repeat) { e.preventDefault(); this.jump(); }
+      if (e.code === "KeyR" && !e.repeat && !this.cameraView && !this.binoculars)
+        this.setRunToggle(!this.player.runToggle); // R = Run, tap again to walk
+      if (this.cameraView && (e.code === "Space" || e.code === "Enter") && !e.repeat) {
+        e.preventDefault(); this.capturePhoto(); // shutter, never jump
+      } else if (e.code === "Space" && !e.repeat) { e.preventDefault(); this.jump(); }
       if (e.code === "KeyE" && !e.repeat) this.interact();
       if (!e.repeat && /^Digit[1-9]$/.test(e.code)) {
         const item = this.items[Number(e.code.slice(5)) - 1];
@@ -3014,21 +3322,40 @@ export class Engine {
     canvas.addEventListener("pointerup", e => {
       const ts = this._tapStart; this._tapStart = null;
       if (!ts || ts.id !== e.pointerId) return;
-      if (performance.now() - ts.t > 350) return;
-      if (Math.hypot(e.clientX - ts.x, e.clientY - ts.y) > 12) return;
+      if (performance.now() - ts.t > 650) return; // slow phones: a tap is still a tap
+      if (Math.hypot(e.clientX - ts.x, e.clientY - ts.y) > 16) return;
       if (this.binoculars || this.cameraView || this.customizing) return;
       // Tap a dinosaur to learn more: raycast visible herd models.
       const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1,
         -(e.clientY / innerHeight) * 2 + 1);
       const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, this.camera);
+      // Animals first, always: a contextual prompt (nest/fossil/cave) must
+      // never swallow a click meant for an animal (Akito at the mounds).
+      // Generous ray-sphere per animal so small species and babies are
+      // tappable, not just exact-mesh hits.
+      const ro = ray.ray.origin, rd = ray.ray.direction;
       let best = null, bestD = 1e9;
+      const testAnimal = (herdLike, x, y, z, r) => {
+        const ox = x - ro.x, oy = y - ro.y, oz = z - ro.z;
+        const along = ox * rd.x + oy * rd.y + oz * rd.z;
+        if (along < 1.5 || along > 220 || along >= bestD) return;
+        const px = ro.x + rd.x * along - x, py = ro.y + rd.y * along - y,
+              pz = ro.z + rd.z * along - z;
+        if (px * px + py * py + pz * pz < r * r) { bestD = along; best = herdLike; }
+      };
       for (const herd of this.herds || []) {
         if ((herd.playerDist || 999) > 220) continue;
+        const sp = herd.sp || {};
         for (const m of herd.members) {
           if (!m.group.visible) continue;
-          const hits = ray.intersectObject(m.group, true);
-          if (hits.length && hits[0].distance < bestD) { bestD = hits[0].distance; best = herd; }
+          const r = Math.max(1.3, (sp.len || 4) * (m.scale || 1) * 0.55);
+          testAnimal(herd, m.pos.x, this.heightfield.heightAt(m.pos.x, m.pos.z) + (sp.h || 2) * (m.scale || 1) * 0.5, m.pos.z, r);
         }
+      }
+      for (const h of this._hatchlings || []) {
+        if (!h.group.visible) continue;
+        testAnimal({ species: h.sp, members: [{ age: "baby" }], label: SPECIES[h.sp]?.name },
+          h.x, this.heightfield.heightAt(h.x, h.z) + 0.45, h.z, 2.3);
       }
       if (best) { this.openSpeciesCard(best); return; }
       // Tap anything else alive: flora registry + bird flock, ray-sphere.
@@ -3141,10 +3468,11 @@ export class Engine {
         `${n?.herd.sp?.note || ""} Sketched from a respectful distance.`;
       this.notes = (this.notes ? this.notes + "\n\n" : "") + entry;
       if (n?.herd?.species) this._markGuide(n.herd.species, "sketched");
+      this._completeTask("sketch-animal", true);
       this._verbMsg = `Sketched in your journal: ${n?.herd.label || "Triceratops"} — tap Journal to read it`;
     }
     else if (it.id === "fossil") this._verbMsg = "Sketched in the journal: ribcage, seven ribs, no skull in reach of the light";
-    else if (it.id === "nesting") this._verbMsg = this._nestSeasonText();
+    else if (it.id === "nesting") { this._verbMsg = this._nestSeasonText(); this._completeTask("find-nest", true); }
     else if (it.id === "cave") { this.toggleLamp(); this._verbMsg = this.lampOn ? "Lamp lit. The dark steps back" : "Lamp out. The dark returns"; }
     this._verbMsgT = 4;
     this.save();
@@ -3176,7 +3504,10 @@ export class Engine {
     if (k.has("KeyS") || k.has("ArrowDown")) fwd -= 1;
     if (k.has("KeyA") || k.has("ArrowLeft")) strafe -= 1;
     if (k.has("KeyD") || k.has("ArrowRight")) strafe += 1;
-    const mag = (this.customizing || this.binoculars || this.cameraView) ? 0 : Math.min(1, Math.hypot(strafe, fwd)); // glassing = stand still
+    const panelOpen = this.customizing || this.binoculars || this.cameraView || this._mapOpen ||
+      this.hud?.journalOpen?.() || this.hud?.inventoryOpen?.() || this.hud?.controlsOpen?.() ||
+      this.hud?.campOpen?.() || this.hud?.speciesCardOpen?.();
+    const mag = panelOpen ? 0 : Math.min(1, Math.hypot(strafe, fwd)); // reading/aiming = stand still
     const viewHeading = this.camYaw + Math.PI; // direction camera looks
     const moveX = Math.sin(viewHeading) * fwd - Math.cos(viewHeading) * strafe;
     const moveZ = Math.cos(viewHeading) * fwd + Math.sin(viewHeading) * strafe;
@@ -3185,10 +3516,14 @@ export class Engine {
       const desired = Math.atan2(moveX, moveZ);
       p.heading = angleLerp(p.heading, desired, Math.min(1, dt * 9)); // smooth turn-to-move
     }
-    const run = k.has("ShiftLeft") || k.has("ShiftRight") || p.runToggle || (this.joy.active && mag > 0.94); // full stick push runs; keyboard W must not
+    // Running is always explicit: Shift held, R toggled, or the Run
+    // button toggled. W alone walks; a full thumbstick push walks too.
+    const shiftRun = k.has("ShiftLeft") || k.has("ShiftRight");
+    const run = shiftRun || p.runToggle;
+    this._running = run && mag > 0.08; this._shiftRun = shiftRun && mag > 0.08;
     if (run && hasMove && p.crouch) this.setCrouch(false); // push to run = stand up
     const crouching = p.crouch && p.water !== "swim";
-    const baseSpeed = this.binoculars ? 1.6 : crouching ? 2.2 : run ? 8.5 : 4.6; // crouch-walk: slow, never stuck
+    const baseSpeed = this.binoculars ? 1.6 : crouching ? 2.0 : run ? 8.2 : 3.8; // walk reads as walking; run is deliberate
     const maxSpeed = baseSpeed * waterSpeedScale(p.waterDepth || 0) * (p.softSlow ? 0.72 : 1); // push through foliage
     // Slope ahead along facing: climb slower, step up small ledges,
     // too steep blocks/slides. No treadmill.
@@ -3310,8 +3645,8 @@ export class Engine {
     let lookTurn = 0, lookPitch = 0;
     if (k.has("Comma")) lookTurn += 1;   // look left (E is interact)
     if (k.has("Period")) lookTurn -= 1;  // look right
-    if (k.has("KeyR") || k.has("PageUp")) lookPitch -= 1; // look up
-    if (k.has("KeyF") || k.has("PageDown")) lookPitch += 1; // look down
+    if (k.has("BracketLeft")) lookPitch -= 1; // [ look up (compact keyboards; drag also pitches)
+    if (k.has("BracketRight")) lookPitch += 1; // ] look down
     if (lookTurn || lookPitch) {
       this.camYaw += lookTurn * 1.7 * dt;
       this.pitchOffset = THREE.MathUtils.clamp((this.pitchOffset || 0) + lookPitch * 1.1 * dt, -0.55, 0.85);
@@ -3383,26 +3718,34 @@ export class Engine {
     if (this.hud?.showVerb) {
       let verb = ""; this._interactable = null;
       if (this._verbMsgT > 0) { this._verbMsgT -= dt; verb = this._verbMsg || ""; }
+      else if (this._toastQueue?.length) {
+        this._verbMsg = this._toastQueue.shift(); this._verbMsgT = 5; verb = this._verbMsg;
+      }
       else if (this._nearestHerd() && this._nearestHerd().d < 42) {
         const n = this._nearestHerd();
         verb = n.herd.alarm > 0.5
           ? (n.herd.sp?.predator ? `The ${n.herd.sp.name} is watching you — back away slowly`
              : n.herd.sp?.flee ? `The ${n.herd.sp.name} group is about to bolt — freeze, or back off`
              : "It has turned to face you — back away slowly")
-          : `${n.herd.sp?.name || n.herd.label} — ${behaviorWord(n.herd)} · Tap it to learn more · Use/E sketches`;
-        this._interactable = { id: "triceratops" };
+          : `${n.herd.sp?.name || n.herd.label} — ${behaviorWord(n.herd)} · Click or tap it to learn more`;
+        this._interactable = { id: "triceratops", label: `✎ Sketch ${n.herd.sp?.name || "animal"}` };
       }
       else if (this.fossilPos && Math.hypot(p.pos.x - this.fossilPos.x, p.pos.z - this.fossilPos.z) < 7) {
-        verb = "Tap Use (or press E) to sketch the fossil bed — a great ribcage in cave earth";
-        this._interactable = { id: "fossil" };
+        verb = "A great ribcage in cave earth — sketch it for your journal";
+        this._interactable = { id: "fossil", label: "✎ Sketch fossil bed" };
       } else if ((this.world.habitats || []).some(hb => hb.kind === "nesting" &&
                Math.hypot(p.pos.x - hb.x, p.pos.z - hb.z) < 22)) {
-        verb = "Tap Use (or press E) to look closer — egg mounds on the sandy levee. Tread softly";
-        this._interactable = { id: "nesting" };
+        const baby = (this._hatchlings || []).filter(h => h.group.visible)
+          .sort((a, b) => Math.hypot(a.x - p.pos.x, a.z - p.pos.z) -
+                          Math.hypot(b.x - p.pos.x, b.z - p.pos.z))[0];
+        verb = baby && Math.hypot(baby.x - p.pos.x, baby.z - p.pos.z) < 34
+          ? `Baby ${SPECIES[baby.sp]?.name || "dinosaur"} at the egg mounds — click or tap it to learn more · tread softly`
+          : "Egg mounds on the sandy levee. Tread softly";
+        this._interactable = { id: "nesting", label: "🥚 Examine nest" };
       } else if (this.cave && !this.inCave &&
                Math.hypot(p.pos.x - this.cave.x, p.pos.z - (this.cave.entranceZ ?? this.cave.z + 23)) < 13) {
-        verb = this.lampOn ? "The Bone Cave — lamp lit, mind the dark" : "Tap Use (or press E) to light your lamp — a cave mouth, dark inside";
-        this._interactable = { id: "cave" };
+        verb = this.lampOn ? "The Bone Cave — lamp lit, mind the dark" : "A cave mouth, dark inside. Your lamp will open it up";
+        this._interactable = { id: "cave", label: this.lampOn ? "✦ Lamp off" : "✦ Light lamp" };
       }
       if (!verb && this._trackPts && this._nearestHerd()?.d > 60) {
         // Near fresh prints? Point along the sign toward the herd.
@@ -3412,6 +3755,7 @@ export class Engine {
           this._nearTrack = this._trackPts.some(t => Math.hypot(t.x - p.pos.x, t.z - p.pos.z) < 5);
         }
         if (this._nearTrack) {
+          this._completeTask("follow-tracks", true);
           const tri = (this.herds || []).filter(h => h.species === "triceratops")
             .sort((a, b) => Math.hypot(a.center.x - p.pos.x, a.center.z - p.pos.z)
                           - Math.hypot(b.center.x - p.pos.x, b.center.z - p.pos.z))[0];
@@ -3429,11 +3773,13 @@ export class Engine {
       else if (p.water === "wade") states.push("Wading");
       if (this.binoculars) states.push("Binoculars");
       if (this.cameraView) states.push("Camera");
-      if (p.runToggle) states.push("Running");
+      if (this._running) states.push(this._shiftRun && !p.runToggle
+        ? "Running — release Shift to walk" : "Running — tap Run (R) to walk");
+      else if (p.runToggle) states.push("Run is on — tap Run (R) to walk");
       if (this.lampOn) states.push("Lamp on");
       const stateText = states.join(" · ");
       if (stateText !== this._stateText) { this._stateText = stateText; this.hud.setState?.(stateText); }
-      this.hud.setInteract?.(!!this._interactable);
+      this.hud.setInteract?.(this._interactable?.label || null);
     }
   }
 
@@ -3536,6 +3882,8 @@ export class Engine {
           const view = this.camYaw + Math.PI;
           const pan = Math.max(-1, Math.min(1, (dx * -Math.cos(view) + dz * Math.sin(view)) / d * -1));
           this.audio.call(h.sp.call, d, pan, h.sp.len || 4, h.species);
+          if (h.species === "tyrannosaurus" && this.audio.running && !this.audio.muted)
+            this._completeTask("hear-rex");
         }
       }
       // Big-animal footfalls when a large animal walks nearby.
@@ -3556,7 +3904,25 @@ export class Engine {
       this.waterMat.uniforms.t.value += dt;
       this._saveTimer += dt;
       if (this._saveTimer > 8) { this._saveTimer = 0; this.save(); }
+      const renderT0 = performance.now();
       this.renderer.render(this.scene, this.camera);
+      this._glWatchdog();
+      // Adaptive resolution: measured frame time steps pixel ratio
+      // down when the GPU is behind, back up when there is headroom.
+      // iPhone 16 Pro and Moto G Play both stay readable and smooth
+      // instead of one fixed setting serving neither.
+      this._frameMs = (this._frameMs || 16) * 0.92 + (performance.now() - renderT0 + dt * 1000 * 0.25) * 0.08;
+      this._adaptT = (this._adaptT || 0) + dt;
+      if (this._adaptT > 2.5 && !this._glStep) {
+        this._adaptT = 0;
+        const cap = this.quality?.pixelRatio || 2;
+        const cur = this.renderer.getPixelRatio();
+        if (this._frameMs > 26 && cur > 0.75) {
+          this.renderer.setPixelRatio(Math.max(0.75, cur * 0.82)); this.resize();
+        } else if (this._frameMs < 13 && cur < cap) {
+          this.renderer.setPixelRatio(Math.min(cap, cur * 1.12)); this.resize();
+        }
+      }
       this._frames++; this._fpsT += dt;
       if (this._fpsT >= 1) { this.fps = Math.round(this._frames / this._fpsT); this._frames = 0; this._fpsT = 0; }
     };
@@ -3569,7 +3935,7 @@ export class Engine {
     return { drawCalls: info.render.calls, triangles: info.render.triangles, fps: this.fps,
       phase: this.clock.phase, time: formatTime(this.clock.time), day: this.clock.day,
       weather: { ...this.weather }, seasonDay: ((this.clock.day - 1) % 7) + 1,
-      guide: Object.keys(this.fieldGuide || {}).length, camp: this.camp, flowers: this._flowerCount, flowerPatches: this._flowerPatches,
+      guide: Object.keys(this.fieldGuide || {}).length, tasks: { ...(this.tasks || {}) }, journalNew: this.journalNew || 0, lastPhoto: this.lastPhoto || null, running: !!this._running, camp: this.camp, flowers: this._flowerCount, flowerPatches: this._flowerPatches,
       player: { x: +this.player.pos.x.toFixed(1), y: +this.player.pos.y.toFixed(1), z: +this.player.pos.z.toFixed(1),
         heading: +this.player.heading.toFixed(3), speed: +this.player.speed.toFixed(2),
         water: this.player.water, waterDepth: +(this.player.waterDepth || 0).toFixed(2), grade: +(this.player.grade || 0).toFixed(2), blocked: !!this.player.blocked },
@@ -3579,7 +3945,8 @@ export class Engine {
         center: { x: Math.round(h.center.x), z: Math.round(h.center.z) }, playerDist: Math.round(h.playerDist || 0),
         visible: h.members[0]?.group.visible })), mapOpen: !!this._mapOpen,
       facing: { groupRotY: +this.player.group.rotation.y.toFixed(3), heading: +this.player.heading.toFixed(3) }, appearance: this.appearance, photos: (this.photos || []).length, grounded: !!this.player.grounded, jumpY: +(this.player.jumpY || 0).toFixed(2), caveDark: +(this.caveDark || 0).toFixed(2),
-      biome: this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z), vegetation: this.vegCounts };
+      biome: this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z), vegetation: this.vegCounts,
+      quality: this.quality, frameMs: +(this._frameMs || 0).toFixed(1), pixelRatio: this.renderer.getPixelRatio(), gl: this._glInfo, glSample: this._glSample || null, glOk: !!this._glOk };
   }
 }
 

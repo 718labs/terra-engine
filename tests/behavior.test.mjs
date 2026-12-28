@@ -159,3 +159,38 @@ test("drink: herd stops at bank, heads down, headings frozen; evening rest on la
   const cx = m.reduce((a, x) => a + x.pos.x, 0) / m.length;
   assert.ok(cx < -25, `evening rest reached land anchor, centroid x=${cx.toFixed(0)}`);
 });
+
+// Akito hc00016: no animal may move backwards or jitter through random
+// headings, any species size or age. Velocity must align with facing
+// (front -Z: forward = (-sin h, -cos h)) whenever the animal moves.
+test("heading vs velocity: every size/age faces its direction of travel", () => {
+  for (const sp of [{ len: 2.0, speed: 1.6, flee: true },   // Leptoceratops-sized
+                    { len: 3.0, speed: 1.8, flee: true },   // Thescelosaurus-sized
+                    { len: 8.5, speed: 1.35 },              // Triceratops-sized
+                    { len: 12, speed: 1.5, predator: true }]) {
+    for (const ctx of [
+      { behavior: "graze", anchor: { x: 0, z: 0 }, anchorMoving: false, alarm: 0 },
+      { behavior: "graze", anchor: { x: 60, z: -40 }, anchorMoving: true, alarm: 0 },
+      { behavior: "graze", anchor: { x: 0, z: 0 }, anchorMoving: false, alarm: 0.9 },
+      { behavior: "rest", anchor: { x: 30, z: 30 }, anchorMoving: false, alarm: 0 },
+    ]) {
+      const members = herd();
+      let moving = 0;
+      for (let t = 0; t < 90; t += 1 / 30) {
+        const prev = members.map(m => ({ x: m.pos.x, z: m.pos.z }));
+        stepGroup(members, { dt: 1 / 30, player: { x: 6, z: 6 }, sp, ...ctx });
+        members.forEach((m, i) => {
+          const vx = m.pos.x - prev[i].x, vz = m.pos.z - prev[i].z;
+          const vm = Math.hypot(vx, vz);
+          if (vm > 0.004) {
+            moving++;
+            const dot = (-Math.sin(m.heading) * vx - Math.cos(m.heading) * vz) / vm;
+            assert.ok(dot > 0.98,
+              `len=${sp.len} behavior=${ctx.behavior} alarm=${ctx.alarm} age=${m.age} dot=${dot.toFixed(3)}`);
+          }
+        });
+      }
+      assert.ok(moving > 50, `animals actually moved (len=${sp.len})`);
+    }
+  }
+});

@@ -24,16 +24,20 @@ export function createHud(root) {
         <div class="terra-install-body"></div>
         <button type="button" class="terra-panel-close terra-install-ok">Got it</button>
       </div>
-      <button class="terra-lamp" type="button" aria-pressed="false" aria-label="Toggle lamp (L)">Lamp</button>
-      <div class="terra-actions">
-        <button class="terra-act terra-interact" type="button" hidden>Use</button>
-        <button class="terra-act terra-jump" type="button" aria-label="Jump">Jump</button>
-        <button class="terra-act terra-run" type="button" aria-pressed="false">Run</button>
-        <button class="terra-act terra-crouch" type="button" aria-pressed="false">Crouch</button>
+      <div class="terra-move-hint" role="note">
+        <span class="terra-hint-desktop"><b>W A S D</b> walk · <b>Shift</b> or <b>R</b> run · drag to look · <b>?</b> all controls</span>
+        <span class="terra-hint-touch">Drag <b>left thumb</b> to walk · <b>Run</b> button to run · drag right side to look · <b>?</b> help</span>
+      </div>
+      <button class="terra-act terra-interact" type="button" hidden></button>
+      <div class="terra-actions" role="group" aria-label="Movement">
+        <span class="terra-group-label">Move</span>
+        <button class="terra-act terra-run" type="button" aria-pressed="false" aria-label="Run toggle (R)">Run <span class="terra-key">R</span></button>
+        <button class="terra-act terra-crouch" type="button" aria-pressed="false" aria-label="Crouch toggle (C)">Crouch <span class="terra-key">C</span></button>
+        <button class="terra-act terra-jump" type="button" aria-label="Jump (Space)">Jump <span class="terra-key">Space</span></button>
       </div>
     </div>
     <div class="terra-hotbar" role="toolbar" aria-label="Gear — tap an item to use it, tap it again to put it away"></div>
-    <button class="terra-inv-btn" type="button" aria-label="Inventory (I)">Gear</button>
+    <button class="terra-inv-btn" type="button" aria-label="All gear (I)">🎒 Gear <span class="terra-key">I</span></button>
     <div class="terra-backdrop" hidden></div>
     <div class="terra-panel terra-inventory" hidden role="dialog" aria-label="Explorer gear"></div>
     <div class="terra-panel terra-journal" hidden role="dialog" aria-label="Field journal"></div>
@@ -59,50 +63,35 @@ export function createHud(root) {
         <span class="terra-binoc-level">4×</span>
         <button type="button" class="terra-binoc-in" aria-label="Zoom in">+</button>
       </div>
-      <div class="terra-view-hint">🔭 Drag anywhere to pan · Pinch or tap + / − to zoom · ✕ exits</div>
+      <div class="terra-view-hint">🔭 Drag to pan · pinch / + − zoom<span class="terra-hint-desktop"> · , . look left/right</span> · ✕ exits</div>
     </div>
     <div class="terra-camera-view" hidden>
-      <div class="terra-cam-frame" aria-hidden="true"></div>
+      <div class="terra-cam-frame" aria-hidden="true"><span class="terra-cam-focus"></span></div>
+      <div class="terra-cam-flash" aria-hidden="true"></div>
       <button class="terra-view-close" type="button" data-close="camera" aria-label="Exit camera">✕ Exit camera</button>
       <div class="terra-binoc-zoom terra-cam-zoom" role="group" aria-label="Camera zoom">
         <button type="button" class="terra-cam-out" aria-label="Zoom out">−</button>
         <span class="terra-cam-level">1×</span>
         <button type="button" class="terra-cam-in" aria-label="Zoom in">+</button>
       </div>
-      <div class="terra-view-hint">📷 Drag anywhere to aim · Pinch or tap + / − to zoom · ● Photo shoots · ✕ exits</div>
-      <button class="terra-shutter" type="button" aria-label="Take photo">● Photo</button>
+      <div class="terra-view-hint">📷 Drag to aim · pinch / + − zoom · tap the big shutter<span class="terra-hint-desktop"> or press Space</span> · ✕ exits</div>
+      <button class="terra-shutter" type="button" aria-label="Take photo (Space or Enter)"><span class="terra-shutter-ring"></span><span class="terra-shutter-label">Photo</span></button>
+      <figure class="terra-photo-thumb" hidden><img alt="Photo just taken"><figcaption></figcaption></figure>
     </div>
     <div class="terra-controls" hidden role="dialog" aria-label="How to play">
       <button class="terra-view-close" type="button" data-close="controls" aria-label="Close controls help">✕ Close</button>
       <h2>How to explore</h2>
-      <div class="terra-controls-scroll"><ul class="terra-controls-list">
-        <li><b>Move</b> — left thumb: touch and drag anywhere on the left side (WASD / arrow keys)</li>
-        <li><b>Look around</b> — drag on the right side of the screen (mouse drag)</li>
-        <li><b>Zoom</b> — pinch with two fingers (mouse wheel)</li>
-        <li><b>Jump / Run / Crouch</b> — the labelled buttons on the right (Space / Shift / C)</li>
-        <li><b>Use gear</b> — tap Binoculars, Camera, Lamp or Journal at the bottom (B / P / L / J). <b>Tap the same one again to put it away.</b></li>
-        <li><b>Exit any view</b> — tap the ✕ Close button, tap the gear again, or press Esc</li>
-        <li><b>Interact</b> — when a prompt appears, tap Use (E)</li>
-        <li><b>Map</b> — tap Map (top right) or press M. The arrow is you; named places appear as you discover them. No animal dots — follow track sign, rumbles, and the binoculars.</li>
-        <li><b>Finding Triceratops</b> — fresh three-toed tracks lead northeast from where you started. They graze in the morning, drink at noon, rest in shade at dusk. More groups and lone adults live across the valley.</li>
-        <li><b>Sound</b> — footsteps, wind, birds, water, cave echo, dinosaur calls. If you see “Sound is off — tap to enable sound”, tap it (Safari and the installed app both require that tap; any tap also retries). The labelled Sound button at the right always shows on/off and never fades away. Dinosaur voices are inference — closed-mouth booms like living archosaurs, not movie roars.</li>
-        <li><b>Full screen</b> — tap ⛶ Full screen (top left) to hide the browser's address bar and tabs. On iPhone, Safari can't do that from a web page — add Hell Creek to your Home Screen instead (Share → Add to Home Screen) and open it from the icon: no bars at all.</li>
-        <li><b>Weather</b> — clouds build, rain falls: track sign washes out and the river rises, so crossings get deeper. After rain, fresh tracks show in the mud.</li>
-        <li><b>Camp</b> — tap Camp kit (T) on dry land to pitch camp and rest until dawn or dusk instead of waiting out the clock.</li>
-        <li><b>Field guide</b> — your Journal tracks every species: seen, sketched, photographed. Complete the guide.</li>
-        <li><b>Nest season</b> — over each 7-day cycle the nesting levee goes eggs → hatchlings → growing young. Babies and juveniles grow as days pass.</li>
-        <li><b>This help</b> — tap the ? button any time</li>
-      </ul>
-      <h2>Your gear</h2>
-      <ul class="terra-controls-list">
-        <li><b>Binoculars</b> — zoom in to scout what's ahead and spot danger from far away. The readout names places in view and how far they are. Drag to look; tap Binoculars again or ✕ Close to exit.</li>
-        <li><b>Camera</b> — opens the viewfinder. Drag to aim, tap ● Photo to take a picture. Photos are saved into your Journal with the time and place. Tap Camera again or ✕ Close to exit.</li>
-        <li><b>Journal</b> — your field notebook: write notes and see your photos and sketches. Entries stay saved on this device. Tap Journal again or ✕ Close to exit.</li>
-        <li><b>Lamp</b> — warm light for caves and night. Tap Lamp again to turn it off. The button and the state chip show when it's on.</li>
-        <li><b>Camp kit</b> — pitch camp and rest until dawn or dusk. Not in water, not in the cave, not beside a predator.</li>
-        <li><b>Crouch</b> — move slowly and quietly, good for getting close. Tap Crouch again to stand; running or jumping also stands you up.</li>
-      </ul>
-</div>
+      <div class="terra-controls-scroll">
+        <p class="terra-panel-sub">Every control, nothing hidden. Left column: keyboard + mouse/trackpad. Right column: phone/tablet touch. Buttons on screen carry the same labels.</p>
+        <div class="terra-ctl-head"><span>⌨️ Desktop</span><span>📱 Touch</span></div>
+<h3 class="terra-ctl-sec">🚶 Move</h3><div class="terra-ctl-row"><span class="terra-ctl-d"><b>W A S D</b> or <b>arrow keys</b> — walk (W is forward, away from camera)</span><span class="terra-ctl-m">Drag anywhere on the <b>left side</b> — thumbstick walks that way</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>Shift + W</b> — run while held</span><span class="terra-ctl-m"><b>Run</b> button — tap to run, tap again to walk</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>R</b> — toggle run on/off (button shows “Running — tap to walk”)</span><span class="terra-ctl-m">Same Run button; it always says which state you are in</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>Space</b> — jump</span><span class="terra-ctl-m"><b>Jump</b> button</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>C</b> — crouch on/off (slow, quiet, good for close approaches)</span><span class="terra-ctl-m"><b>Crouch</b> button — tap again to stand</span></div><h3 class="terra-ctl-sec">👀 Look &amp; zoom</h3><div class="terra-ctl-row"><span class="terra-ctl-d"><b>Drag mouse</b> — look around / orbit camera</span><span class="terra-ctl-m">Drag on the <b>right side</b> — look around</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>,</b> and <b>.</b> — look left / right</span><span class="terra-ctl-m">Drag right side left / right</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>[</b> look up · <b>]</b> look down (or drag)</span><span class="terra-ctl-m">Drag right side up / down</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>V</b> (or double-click) — reset view behind you</span><span class="terra-ctl-m">Double-tap the world — reset view behind you</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>Mouse wheel / trackpad scroll</b> — zoom camera in/out</span><span class="terra-ctl-m"><b>Pinch</b> two fingers — zoom in/out</span></div><h3 class="terra-ctl-sec">✋ Actions</h3><div class="terra-ctl-row"><span class="terra-ctl-d"><b>E</b> — the named action on screen: Sketch, Examine nest, Light lamp…</span><span class="terra-ctl-m">Tap that same named button when it appears (only when available)</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>Click a dinosaur, fish, bird, tree or flower</b> — learn what it is</span><span class="terra-ctl-m"><b>Tap</b> it — same card</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>M</b> — field map (arrow is you; no animal dots)</span><span class="terra-ctl-m"><b>🗺 Map</b> button, top right</span></div><h3 class="terra-ctl-sec">🎒 Gear (bottom bar — tap again to put away)</h3><div class="terra-ctl-row"><span class="terra-ctl-d"><b>B</b> — Binoculars: drag pans, <b>+ / −</b> or wheel zooms 4×/7×/10×</span><span class="terra-ctl-m"><b>Binoculars</b>: drag pans, pinch or <b>+ / −</b> zooms</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>P</b> — Camera: drag aims, <b>+ / −</b> or wheel zooms, <b>Space / Enter</b> = shutter click</span><span class="terra-ctl-m"><b>Camera</b>: drag aims, pinch zooms, tap the <b>big round shutter</b></span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>L</b> — Field lamp on/off (caves, night; shows in your left hand)</span><span class="terra-ctl-m"><b>Field Lamp</b> in the gear bar — label reads “Lamp on” when lit</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>J</b> — Journal: field tasks, discoveries, photos, sketches, notes</span><span class="terra-ctl-m"><b>Journal</b> — a badge counts new stamps and discoveries</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>T</b> — Camp kit: rest until dawn or dusk (dry land only)</span><span class="terra-ctl-m"><b>Camp kit</b> in the gear bar</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>1–5</b> — pick gear by number (same as B/P/L/J/T)</span><span class="terra-ctl-m">Tap the gear itself</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>I</b> — all gear list with descriptions</span><span class="terra-ctl-m"><b>🎒 Gear</b> button, bottom left</span></div><h3 class="terra-ctl-sec">🪟 Views &amp; sound</h3><div class="terra-ctl-row"><span class="terra-ctl-d"><b>Esc</b> — exit whatever view is open, topmost first</span><span class="terra-ctl-m"><b>✕ Close / ✕ Exit</b> button on every view, or tap the gear again</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>?</b> button (right side) — this help, any time</span><span class="terra-ctl-m">Same <b>?</b> button</span></div><div class="terra-ctl-row"><span class="terra-ctl-d">Sound button (right side) — always shows on/off; tap to enable or mute</span><span class="terra-ctl-m">Same — in Safari and the installed app, sound needs one tap to start</span></div><div class="terra-ctl-row"><span class="terra-ctl-d"><b>⛶ Full screen</b> (top left) — hide browser bars</span><span class="terra-ctl-m">iPhone: Share → Add to Home Screen, then open from the icon</span></div>
+        <h3 class="terra-ctl-sec">🦕 Field tasks &amp; journal</h3>
+        <p class="terra-controls-note">Open the <b>Journal (J)</b> for optional field tasks — follow tracks, photograph a Triceratops, find the Tyrannosaurus. Any order, no timers, nothing locked. Photos, sketches, and discoveries stamp themselves in as you explore. Finding Triceratops: fresh three-toed tracks lead northeast from where you start; they graze in the morning, drink at noon, rest in shade at dusk.</p>
+        <h3 class="terra-ctl-sec">🌦 Weather &amp; camp</h3>
+        <p class="terra-controls-note">Clouds build, rain and thunderstorms roll through: track sign washes out, the river rises, crossings deepen, and fresh tracks show in the mud after. Morning fog hugs the river; wind sways the trees. Camp (T) rests you to dawn or dusk instead of waiting out the clock. Nest season runs in 7-day cycles: eggs, hatchlings, growing young.</p>
+        <h3 class="terra-ctl-sec">🔊 Sound</h3>
+        <p class="terra-controls-note">Footsteps, wind, birds, water, cave echo, and a different call for every species — the Tyrannosaurus is the deepest sound in the valley. Dinosaur voices are reasoned from living birds and crocodylians: deep booms and honks, not movie roars.</p>
+      </div>
       <div class="terra-controls-foot">
         <button type="button" class="terra-panel-close terra-customize-open">Customize your explorer</button>
         <button type="button" class="terra-panel-close terra-controls-ok">Got it — start exploring</button>
@@ -308,10 +297,11 @@ export function createHud(root) {
     showTips(force = false) {
       try { if (!force && localStorage.getItem("terra-tips-seen")) return; } catch {}
       const steps = [
-        { sel: ".terra-mute-btn", text: "Sound: footsteps, wind, birds, and dinosaur calls. If it says Enable sound, tap it — Safari and the installed app need that tap. This button always shows whether sound is on or off." },
-        { sel: ".terra-hotbar", text: "Your gear: Binoculars to scout far ahead, Camera for photos, Lamp for caves and night, Journal for sketches. Tap one to use it." },
-        { sel: ".terra-map-btn", text: "Lost? Tap Map. The arrow is you, the dotted line is Triceratops track sign. No animal dots — tracking is the game." },
-        { sel: ".terra-help-btn", text: "Every view has a ✕ Close button — or tap the gear again, or press Esc — to get back to exploring. Tap ? any time to reopen help." },
+        { sel: ".terra-move-hint", text: "Walk with W A S D (or drag your left thumb). Shift or R runs — W alone always walks. Drag to look around. The ? button lists every control." },
+        { sel: ".terra-hotbar", text: "Your gear: Binoculars (B) to scout, Camera (P) for photos — big round shutter — Lamp (L), Journal (J), Camp kit (T). Tap one to use it, tap it again to put it away." },
+        { sel: ".terra-hotbar", text: "The Journal is the expedition record: optional field tasks, discoveries, photos and sketches stamp in as you explore. A badge counts what's new." },
+        { sel: ".terra-map-btn", text: "Lost? Tap Map (M). The arrow is you, the dotted line is Triceratops track sign. No animal dots — tracking is the game." },
+        { sel: ".terra-help-btn", text: "Every view has a ✕ Close button — or tap the gear again, or press Esc. Tap ? any time for the full controls list: move, look, zoom, gear, everything." },
       ];
       const tip = q(".terra-tip"); let i = 0;
       const done = () => { tip.hidden = true;
@@ -349,16 +339,34 @@ export function createHud(root) {
     showVerb(text) { const v = q(".terra-verb"); v.textContent = text; v.hidden = !text; },
     flashSaved() { const s = q(".terra-saved"); s.classList.add("on"); setTimeout(() => s.classList.remove("on"), 900); },
     stick: q(".terra-stick"),
-    lampBtn: q(".terra-lamp"),
+    lampBtn: null, // lamp lives in the gear hotbar (L)
     jumpBtn: q(".terra-jump"), runBtn: q(".terra-run"),
     crouchBtn: q(".terra-crouch"), interactBtn: q(".terra-interact"),
     setRun(on) { const b = q(".terra-run"); b.classList.toggle("on", !!on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.textContent = on ? "Running — tap to walk" : "Run"; },
+      b.innerHTML = on ? '🏃 Running — tap to walk <span class="terra-key">R</span>'
+                       : 'Run <span class="terra-key">R</span>'; },
     setCrouch(on) { const b = q(".terra-crouch"); b.classList.toggle("on", !!on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.textContent = on ? "Crouching — tap to stand" : "Crouch"; },
-    setInteract(show) { q(".terra-interact").hidden = !show; },
+      b.innerHTML = on ? 'Crouching — tap to stand <span class="terra-key">C</span>'
+                       : 'Crouch <span class="terra-key">C</span>'; },
+    // Contextual action button: named for the action itself, only
+    // present when that action is available. E is its keyboard twin.
+    setInteract(label) { const b = q(".terra-interact");
+      b.hidden = !label;
+      if (label) b.innerHTML = `${label} <span class="terra-key">E</span>`; },
+    setJournalBadge(n) { hud._journalBadge = n;
+      const el = q(".terra-slot[data-id='journal'] .terra-badge");
+      if (el) { el.textContent = n > 0 ? String(n) : ""; el.hidden = !(n > 0); } },
+    photoSaved(img, caption) {
+      const flash = q(".terra-cam-flash"), thumb = q(".terra-photo-thumb");
+      flash.classList.remove("on"); void flash.offsetWidth; flash.classList.add("on");
+      thumb.querySelector("img").src = img;
+      thumb.querySelector("figcaption").textContent = caption;
+      thumb.hidden = false;
+      clearTimeout(hud._thumbT);
+      hud._thumbT = setTimeout(() => { thumb.hidden = true; }, 3400);
+    },
     renderHotbar(items, equipped, onPick) {
       const bar = q(".terra-hotbar"); bar.innerHTML = "";
       items.forEach((item, i) => {
@@ -368,7 +376,12 @@ export function createHud(root) {
         b.title = item.name + " — tap again to put away";
         b.setAttribute("aria-label", item.name + " — tap to use, tap again to put away");
         b.setAttribute("aria-pressed", item.id === equipped ? "true" : "false");
-        b.innerHTML = `<span class="terra-slot-icon">${item.icon || "•"}</span><span class="terra-slot-label">${item.name}</span><span class="terra-slot-key">${i + 1}</span>`;
+        const keyLabel = item.key ? item.key.replace("Key", "") : String(i + 1);
+        b.innerHTML = `<span class="terra-slot-icon">${item.icon || "•"}</span>` +
+          `<span class="terra-slot-label">${item.id === "lamp" && hud._lampOn ? "Lamp on" : item.name}</span>` +
+          `<span class="terra-slot-key">${keyLabel}</span>` +
+          (item.id === "journal" ? `<span class="terra-badge" ${hud._journalBadge > 0 ? "" : "hidden"}>${hud._journalBadge || ""}</span>` : "");
+        if (item.id === "lamp" && hud._lampOn) b.classList.add("lit");
         b.addEventListener("click", () => onPick(item.id));
         bar.appendChild(b);
       });
@@ -395,14 +408,30 @@ export function createHud(root) {
     journalOpen() { return !q(".terra-journal").hidden; },
     closeJournal() { closePanel(".terra-journal"); },
     closeInventory() { closePanel(".terra-inventory"); },
-    toggleJournal(notes, photos, onNotes, force, hint, guide) {
+    toggleJournal(notes, photos, onNotes, force, hint, guide, home) {
       const panel = q(".terra-journal");
       const open = force === undefined ? panel.hidden : force;
       if (!open) { closePanel(".terra-journal"); return false; }
+      const tasks = home?.tasks, sug = tasks?.suggested;
       panel.innerHTML = `<button class="terra-view-close" type="button" data-close="journal" aria-label="Close journal">✕ Close</button>
-        <h2>Field journal</h2>
-        <p class='terra-panel-sub'>Tap ✕ Close, tap Journal again, swipe down, or tap outside to exit.</p>
-        ${hint ? `<p class='terra-journal-hint'>${hint}</p>` : ""}
+        <h2>▤ Field journal</h2>
+        <p class='terra-panel-sub'>Day ${home?.day ?? 1} · ${home?.phase ?? ""} · ${home?.seen ?? 0} of ${home?.total ?? 18} species seen · ${home?.photographed ?? 0} photographed · ${home?.sketched ?? 0} sketched · ${home?.places ?? 0} places found. Tap ✕ Close, Journal again, or press J / Esc to exit.</p>
+        ${sug ? `<p class='terra-journal-next'>🧭 <b>Suggested next field task:</b> ${sug.title} — ${sug.hint} <span class="terra-journal-optional">Optional, any order, no timers.</span></p>`
+              : tasks ? `<p class='terra-journal-next'>🏅 <b>Every field task stamped.</b> The valley is yours — keep wandering.</p>` : ""}
+        <div class="terra-journal-home">
+          <section class="terra-tasks"><h3>Field tasks — ${tasks?.done ?? 0} of ${tasks?.list.length ?? 0} stamped</h3>
+            <div class="terra-task-grid">${(tasks?.list || []).map(t =>
+              `<div class="terra-task${t.doneDay ? " done" : ""}${sug && t.id === sug.id ? " next" : ""}">
+                 <span class="terra-task-stamp">${t.doneDay ? "✓" : "○"}</span>
+                 <span><b>${t.title}</b><small>${t.doneDay ? "Stamped Day " + t.doneDay : t.hint}</small></span>
+               </div>`).join("")}</div></section>
+          <section class="terra-recent"><h3>Recent discoveries</h3>
+            ${home?.recent?.length ? `<ul class="terra-recent-list">${home.recent.map(r =>
+              `<li><span>Day ${r.day}</span> ${r.text}</li>`).join("")}</ul>`
+              : "<p class='terra-panel-sub'>Nothing yet — follow the tracks northeast, tap what you find, photograph it.</p>"}
+            ${hint ? `<p class='terra-journal-hint'>${hint}</p>` : ""}
+          </section>
+        </div>
         ${guide ? `<div class="terra-guide"><h3>Field guide — ${guide.filter(g => g.seen).length} of ${guide.length} species seen · ${guide.filter(g => g.sketched).length} sketched · ${guide.filter(g => g.photographed).length} photographed</h3>
           <div class="terra-guide-grid">${guide.map(g => `<div class="terra-guide-item${g.seen ? " seen" : ""}">
             <b>${g.seen ? g.name : "Unknown species"}</b>
@@ -410,11 +439,11 @@ export function createHud(root) {
           </div>`).join("")}</div></div>` : ""}
         <div class="terra-journal-cols">
           <div class="terra-journal-write"><h3>Your notes</h3>
-            <textarea class="terra-notes" rows="8" placeholder="Write what you saw… (dictation later)"></textarea></div>
+            <textarea class="terra-notes" rows="8" placeholder="Write what you saw…"></textarea></div>
           <div class="terra-journal-photos"><h3>Photographs &amp; sketches</h3>
             <div class="terra-photos">${(photos || []).map(ph =>
               `<figure><img alt="Field photograph" src="${ph.img}"><figcaption>${ph.label}</figcaption></figure>`).join("") ||
-              "<p class='terra-panel-sub'>No photographs yet. Tap Camera at the bottom, then tap ● Photo.</p>"}</div></div>
+              "<p class='terra-panel-sub'>No photographs yet. Tap Camera below, aim, and tap the big round shutter.</p>"}</div></div>
         </div>
         <button type="button" class="terra-panel-close">Close journal</button>`;
       const ta = panel.querySelector(".terra-notes");
@@ -444,7 +473,6 @@ export function createHud(root) {
            <div><b>${L[3]}</b><span>${d.temperament}</span></div>
          </div>
          <p><b>What the fossils say:</b> ${d.evidence}</p>
-         <p><b>Our inference:</b> ${d.inference}</p>
          <p class="terra-panel-sub">Tap ✕ Close to keep exploring. Tap any dinosaur, fish, bird, tree or flower to learn more.</p>`;
       el.hidden = false;
     },
@@ -458,8 +486,11 @@ export function createHud(root) {
       if (label) q(".terra-cam-level").textContent = label; },
     setCamZoom(label) { q(".terra-cam-level").textContent = label; },
     onCamZoom(fn) { camZoomHandler = fn; },
-    setLamp(on) { const b = q(".terra-lamp"); b.classList.toggle("on", !!on);
-      b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = on ? "Lamp on — tap to turn off" : "Lamp"; },
+    setLamp(on) { hud._lampOn = !!on;
+      const slot = q(".terra-slot[data-id='lamp']");
+      if (slot) { slot.classList.toggle("lit", !!on);
+        const lab = slot.querySelector(".terra-slot-label");
+        if (lab) lab.textContent = on ? "Lamp on" : "Field Lamp"; } },
   };
   root.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.blur(); }); // Space must jump, not re-press focused button
   q(".terra-inv-btn").addEventListener("click", () => hud.toggleInventory());

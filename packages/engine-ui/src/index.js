@@ -433,17 +433,19 @@ export function createHud(root) {
     closeCamp() { q(".terra-camp").hidden = true; syncBackdrop(); },
     showSpeciesCard(d) {
       const el = q(".terra-species-card");
+      const L = d.labels || ["Size", "Diet", "Group", "Temperament"];
       q(".terra-species-body").innerHTML =
         `<h2>${d.name}</h2><p class="terra-panel-sub">${d.now}</p>
+         ${d.story ? `<p class="terra-card-story">${d.story}</p>` : ""}
          <div class="terra-species-grid">
-           <div><b>Size</b><span>${d.size}</span></div>
-           <div><b>Diet</b><span>${d.diet}</span></div>
-           <div><b>Group</b><span>${d.group}</span></div>
-           <div><b>Temperament</b><span>${d.temperament}</span></div>
+           <div><b>${L[0]}</b><span>${d.size}</span></div>
+           <div><b>${L[1]}</b><span>${d.diet}</span></div>
+           <div><b>${L[2]}</b><span>${d.group}</span></div>
+           <div><b>${L[3]}</b><span>${d.temperament}</span></div>
          </div>
          <p><b>What the fossils say:</b> ${d.evidence}</p>
          <p><b>Our inference:</b> ${d.inference}</p>
-         <p class="terra-panel-sub">Tap ✕ Close to keep exploring. Sketch or photograph it to fill your field guide.</p>`;
+         <p class="terra-panel-sub">Tap ✕ Close to keep exploring. Tap any dinosaur, fish, bird, tree or flower to learn more.</p>`;
       el.hidden = false;
     },
     closeSpeciesCard() { q(".terra-species-card").hidden = true; },

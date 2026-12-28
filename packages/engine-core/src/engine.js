@@ -359,23 +359,94 @@ export class Engine {
     this.rain = new THREE.LineSegments(g, this.rainMat);
     this.rain.frustumCulled = false; this.rain.visible = false;
     this.scene.add(this.rain);
+    // Lightning bolt: jagged additive line, repositioned per strike.
+    const boltPos = new Float32Array(9 * 3);
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute("position", new THREE.BufferAttribute(boltPos, 3));
+    this.boltMat = new THREE.LineBasicMaterial({ color: 0xeaf2ff, transparent: true,
+      opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    this.bolt = new THREE.Line(bg, this.boltMat);
+    this.bolt.frustumCulled = false; this.bolt.visible = false;
+    this.scene.add(this.bolt);
+    // Soft round sprite texture for fog banks / haze / gust motes.
+    const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+    const cx2 = cv.getContext("2d");
+    const grad = cx2.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, "rgba(255,255,255,0.85)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+    cx2.fillStyle = grad; cx2.fillRect(0, 0, 128, 128);
+    const softTex = new THREE.CanvasTexture(cv);
+    // Morning river fog: low banks hugging river + lakes, drift with gusts.
+    this.fogBanks = [];
+    const wl = this.baseWaterLevel ?? this.world.waterLevel ?? 2.2;
+    for (let i = 0; i < 20; i++) {
+      const z = -1050 + i * 110 + hash2(i, 601) * 60;
+      const x = riverCenterX(z, this.world) + (hash2(i, 603) - 0.5) * 70;
+      const m = new THREE.SpriteMaterial({ map: softTex, color: 0xe8eef0, transparent: true,
+        opacity: 0, depthWrite: false });
+      const sp = new THREE.Sprite(m);
+      sp.position.set(x, wl + 2.2 + hash2(i, 605) * 2.5, z);
+      sp.scale.set(90 + hash2(i, 607) * 80, 9 + hash2(i, 609) * 7, 1);
+      sp.visible = false; this.scene.add(sp);
+      this.fogBanks.push({ sp, x, z, ph: hash2(i, 611) * 6.28 });
+    }
+    for (const l of this.world.lakes || []) for (let i = 0; i < 3; i++) {
+      const m = new THREE.SpriteMaterial({ map: softTex, color: 0xe8eef0, transparent: true,
+        opacity: 0, depthWrite: false });
+      const sp = new THREE.Sprite(m);
+      const x = l.x + (hash2(i, l.x | 0, 613) - 0.5) * l.radius, z = l.z + (hash2(i, l.z | 0, 617) - 0.5) * l.radius;
+      sp.position.set(x, wl + 2.5, z); sp.scale.set(l.radius * 1.1, 11, 1);
+      sp.visible = false; this.scene.add(sp);
+      this.fogBanks.push({ sp, x, z, ph: i * 2.1 });
+    }
+    // Heat haze: warm shimmering sheets over open ground at midday.
+    this.hazeSheets = [];
+    for (let i = 0; i < 14; i++) {
+      const x = (hash2(i, 621) - 0.5) * 1800, z = (hash2(i, 623) - 0.5) * 1800;
+      const h = this.heightfield.heightAt(x, z);
+      if (h < wl + 1 || h > 22 || this.heightfield.forestDensityAt(x, z) > 0.45) continue;
+      const m = new THREE.SpriteMaterial({ map: softTex, color: 0xf2e4c4, transparent: true,
+        opacity: 0, depthWrite: false });
+      const sp = new THREE.Sprite(m);
+      sp.position.set(x, h + 2.6, z); sp.scale.set(120, 7, 1);
+      sp.visible = false; this.scene.add(sp);
+      this.hazeSheets.push({ sp, x, z, ph: hash2(i, 625) * 6.28 });
+    }
+    // Gust motes: drifting seeds/dust that make wind visible.
+    const MN = 130, mpos = new Float32Array(MN * 3);
+    for (let i = 0; i < MN; i++) mpos.set([(hash2(i, 631) - 0.5) * 90, hash2(i, 633) * 14, (hash2(i, 635) - 0.5) * 90], i * 3);
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute("position", new THREE.BufferAttribute(mpos, 3));
+    this.moteMat = new THREE.PointsMaterial({ map: softTex, color: 0xf0e8d0, size: 0.55,
+      transparent: true, opacity: 0, depthWrite: false });
+    this.motes = new THREE.Points(mg, this.moteMat);
+    this.motes.frustumCulled = false; this.motes.visible = false;
+    this.scene.add(this.motes);
+    const w = this.weather;
+    w.storm = false; w.flash = 0; w.flashT = 6; w.gust = 0.25; w.riverFog = 0; w.haze = 0; w._wt = 0;
   }
-  setWeather(state) { // debug / rest simulation
+  setWeather(state, storm = null) { // debug / rest simulation
     const w = this.weather; w.state = state;
-    w.t = state === "rain" ? 95 : state === "overcast" ? 42 : state === "clearing" ? 38 : 180;
+    if (storm != null) w.storm = !!storm;
+    if (state !== "rain") w.storm = false;
+    w.t = state === "rain" ? (w.storm ? 120 : 95) : state === "overcast" ? 42 : state === "clearing" ? 38 : 180;
   }
   _updateWeather(dt) {
     const w = this.weather; w.t -= dt;
     if (w.t <= 0) {
       if (w.state === "clear") { this.setWeather("overcast");
         this._verbMsg = "Clouds are building over the valley — rain may be coming"; this._verbMsgT = 4; }
-      else if (w.state === "overcast") { this.setWeather("rain");
-        this._verbMsg = "Rain. Track sign will wash out and the river will rise — crossings get deeper"; this._verbMsgT = 5; }
+      else if (w.state === "overcast") {
+        const storm = Math.random() < 0.45;
+        this.setWeather("rain", storm);
+        this._verbMsg = storm
+          ? "Thunderstorm. Lightning over the valley — track sign will wash out and the river will rise"
+          : "Rain. Track sign will wash out and the river will rise — crossings get deeper";
+        this._verbMsgT = 5; }
       else if (w.state === "rain") { this.setWeather("clearing");
         this._verbMsg = "The rain is easing. The river is still high; fresh tracks will show in the mud"; this._verbMsgT = 5; }
       else { this.setWeather("clear"); w.t = 170 + Math.random() * 220; }
     }
-    const targetI = w.state === "rain" ? 1 : w.state === "clearing" ? 0.25 : 0;
+    const targetI = w.state === "rain" ? (w.storm ? 1.35 : 1) : w.state === "clearing" ? 0.25 : 0;
     const targetC = w.state === "clear" ? 0 : w.state === "clearing" ? 0.35 : 1;
     w.intensity = lerp(w.intensity, targetI, Math.min(1, dt * 0.25));
     w.cloud = lerp(w.cloud, targetC, Math.min(1, dt * 0.18));
@@ -386,15 +457,86 @@ export class Engine {
     this.heightfield.waterLevel = this.baseWaterLevel + w.rise;
     if (this.waterMesh) this.waterMesh.position.y = this.heightfield.waterLevel;
     if (this.trackMat) this.trackMat.opacity = 0.48 * (1 - w.wash * 0.78);
+    // Wind gusts: slow swells + storm drive. Visible in motes, rain
+    // slant, fog drift; audible in the wind bed (audio.update gust).
+    w._wt = (w._wt || 0) + dt;
+    const gustBase = w.storm ? 0.85 : w.state === "rain" ? 0.5 : w.state === "overcast" ? 0.38 : 0.22;
+    const gustTarget = Math.max(0.08, gustBase + Math.sin(w._wt * 0.21) * 0.22 + Math.sin(w._wt * 0.073 + 1.7) * 0.18);
+    w.gust = lerp(w.gust ?? 0.25, gustTarget, Math.min(1, dt * 0.5));
+    if (this._windUniforms) {
+      this._windUniforms.uWindTime.value = w._wt;
+      this._windUniforms.uWindGust.value = w.gust;
+    }
+    // Morning river fog: dawn/morning, calm and not raining, strongest
+    // near water. Burns off toward noon.
+    const phase = this.clock.phase;
+    const fogTarget = (phase === "dawn" ? 1 : phase === "morning" ? 0.65 : 0)
+      * (w.state === "rain" ? 0.15 : 1) * Math.max(0.25, 1 - w.gust * 0.8);
+    w.riverFog = lerp(w.riverFog || 0, fogTarget, Math.min(1, dt * 0.08));
+    // Heat haze: clear midday/afternoon over open ground.
+    const hazeTarget = (phase === "noon" || phase === "afternoon") && w.state === "clear" ? 1 : 0;
+    w.haze = lerp(w.haze || 0, hazeTarget, Math.min(1, dt * 0.05));
+    if (this.fogBanks) for (const b of this.fogBanks) {
+      const d = Math.hypot(b.x - this.player.pos.x, b.z - this.player.pos.z);
+      const o = w.riverFog * 0.34 * Math.max(0, 1 - d / 520);
+      b.sp.visible = o > 0.01; b.sp.material.opacity = o;
+      if (b.sp.visible) b.sp.position.x = b.x + Math.sin(w._wt * 0.05 + b.ph) * 9 + w.gust * 14 * Math.sin(w._wt * 0.11 + b.ph);
+    }
+    if (this.hazeSheets) for (const s2 of this.hazeSheets) {
+      const d = Math.hypot(s2.x - this.player.pos.x, s2.z - this.player.pos.z);
+      const shimmer = 0.75 + Math.sin(w._wt * 2.6 + s2.ph) * 0.25;
+      const o = w.haze * 0.16 * shimmer * Math.max(0, 1 - d / 460);
+      s2.sp.visible = o > 0.008; s2.sp.material.opacity = o;
+      if (s2.sp.visible) s2.sp.scale.y = 6.4 + Math.sin(w._wt * 3.1 + s2.ph) * 1.1;
+    }
+    if (this.motes) {
+      const showM = w.gust > 0.3 && (this.caveDark || 0) < 0.4;
+      this.motes.visible = showM;
+      this.moteMat.opacity = Math.min(0.5, (w.gust - 0.25) * 0.8);
+      if (showM) {
+        const c = this.camera.position, pos = this.motes.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let x = pos.getX(i) + dt * (3 + w.gust * 16), y = pos.getY(i) + Math.sin(w._wt * 2 + i) * dt * 1.4;
+          if (x > 48) x -= 96; if (y < 0.2) y = 0.2; if (y > 16) y = 16;
+          pos.setX(i, x); pos.setY(i, y);
+        }
+        pos.needsUpdate = true;
+        this.motes.position.set(c.x, Math.max(1, c.y - 6), c.z);
+      }
+    }
+    // Lightning: flicker flash + bolt, thunder delayed by distance.
+    w.flash = Math.max(0, (w.flash || 0) - dt * 5.5);
+    if (w.storm && w.intensity > 0.45) {
+      w.flashT = (w.flashT ?? 6) - dt;
+      if (w.flashT <= 0) {
+        w.flashT = 3.5 + Math.random() * 8;
+        w.flash = 1;
+        const ang = Math.random() * Math.PI * 2, dist = 260 + Math.random() * 480;
+        const bx = this.player.pos.x + Math.cos(ang) * dist, bz = this.player.pos.z + Math.sin(ang) * dist;
+        const topY = 150 + Math.random() * 60, groundY = this.heightfield.heightAt(bx, bz);
+        const pos = this.bolt.geometry.attributes.position;
+        let ox = 0;
+        for (let i = 0; i < 9; i++) {
+          const f = i / 8; ox += (Math.random() - 0.5) * 22 * (i > 0 && i < 8 ? 1 : 0.2);
+          pos.setXYZ(i, bx + ox, topY + (groundY - topY) * f, bz + (Math.random() - 0.5) * 10);
+        }
+        pos.needsUpdate = true;
+        this.audio.thunder?.(0.35 + dist / 340, Math.max(0.25, 1 - dist / 900));
+      }
+    }
+    if (this.bolt) {
+      this.bolt.visible = w.flash > 0.04;
+      this.boltMat.opacity = Math.min(1, w.flash * 1.4) * (0.65 + Math.random() * 0.35);
+    }
     if (this.rain) {
       const show = w.intensity > 0.03 && (this.caveDark || 0) < 0.4;
-      this.rain.visible = show; this.rainMat.opacity = 0.42 * w.intensity;
+      this.rain.visible = show; this.rainMat.opacity = Math.min(0.6, 0.42 * w.intensity);
       if (show) {
         const c = this.camera.position, pos = this.rain.geometry.attributes.position;
         for (let i = 0; i < pos.count; i += 2) {
           let y = pos.getY(i) - dt * (24 + (i % 7) * 2.0);
           if (y < 0) y += 40;
-          pos.setY(i, y); pos.setY(i + 1, y + 1.15);
+          pos.setY(i, y); pos.setY(i + 1, y + 1.15); pos.setX(i + 1, pos.getX(i) + 0.12 + (w.gust || 0) * 0.85);
         }
         pos.needsUpdate = true;
         this.rain.position.set(c.x, c.y - 4, c.z);
@@ -559,6 +701,31 @@ export class Engine {
     this.scene.add(water);
   }
 
+  // Vertex-shader wind sway for instanced foliage: phase from instance
+  // position, amplitude grows with local height and gust strength.
+  _windSway(mat, amp) {
+    if (!this._windUniforms) this._windUniforms = {
+      uWindTime: { value: 0 }, uWindGust: { value: 0.25 } };
+    const uniforms = this._windUniforms;
+    mat.onBeforeCompile = shader => {
+      shader.uniforms.uWindTime = uniforms.uWindTime;
+      shader.uniforms.uWindGust = uniforms.uWindGust;
+      shader.vertexShader = "uniform float uWindTime;\nuniform float uWindGust;\n" +
+        shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            float wPhase = instanceMatrix[3][0] * 0.35 + instanceMatrix[3][2] * 0.27;
+          #else
+            float wPhase = 0.0;
+          #endif
+          float wH = 0.35 + max(0.0, position.y) * 0.38;
+          float wSway = sin(uWindTime * 1.7 + wPhase) * ${amp.toFixed(3)} * (0.25 + uWindGust) * wH;
+          transformed.x += wSway;
+          transformed.z += wSway * 0.55 * cos(uWindTime * 1.13 + wPhase);
+          transformed.y -= abs(wSway) * 0.18;`);
+    };
+    mat.customProgramCacheKey = () => "wind" + amp;
+    return mat;
+  }
   _buildVegetation() {
     // Clustered placement (Dec 28 build-out): density fields, not uniform
     // scatter — dense forest stands with understory, open meadow/prairie,
@@ -596,7 +763,8 @@ export class Engine {
       this.scene.add(m); return m;
     };
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1, flatShading: true });
-    const leafMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: false });
+    const leafMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
+    this._windSway(leafMat, 0.055); // trees, ferns, groundcover visibly sway
     const fd = (x, z) => hf.forestDensityAt(x, z);
     const dry = h => h > hf.waterLevel + 0.9;
     // Irregular trees (Akito: no obvious cones/spheres): merged,
@@ -625,20 +793,40 @@ export class Engine {
       const pos = g.attributes.position, v = new THREE.Vector3();
       for (let i = 0; i < pos.count; i++) {
         v.fromBufferAttribute(pos, i);
-        const n = 0.78 + hash2(Math.round(v.x * 10) + seed * 31, Math.round(v.y * 10) + Math.round(v.z * 10)) * 0.5;
+        const n = 0.66 + hash2(Math.round(v.x * 10) + seed * 31, Math.round(v.y * 10) + Math.round(v.z * 10)) * 0.72;
         v.multiplyScalar(n); v.y *= 0.78; pos.setXYZ(i, v.x, v.y, v.z);
       }
       g.computeVertexNormals(); return g;
     };
     const canopy = (seed, blobs) => merge(blobs.map(([x, y, z, r], i) =>
       [blob(seed + i * 7, r), mat4(x, y, z, 0, seed + i * 1.7, 0)]));
-    const branchTrunk = (seed, hgt, r) => {
-      const parts = [[new THREE.CylinderGeometry(r * 0.55, r, hgt, 7), mat4(0, hgt / 2, 0)]];
-      for (let i = 0; i < 3; i++) {
-        const a = seed + i * 2.1, tilt = 0.55 + hash2(seed, i) * 0.35;
-        parts.push([new THREE.CylinderGeometry(r * 0.16, r * 0.34, hgt * 0.55, 6),
-          mat4(Math.sin(a) * hgt * 0.16, hgt * 0.82, Math.cos(a) * hgt * 0.16,
-            Math.cos(a) * tilt, 0, -Math.sin(a) * tilt)]);
+    const limb = (x0, y0, z0, x1, y1, z1, r0, r1) => {
+      const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1);
+      const dir = b.clone().sub(a), len = dir.length();
+      const q = new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      return [new THREE.CylinderGeometry(r1, r0, len, 6),
+        new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1))];
+    };
+    const branchTrunk = (seed, hgt, r, spread = 1) => {
+      const lean = (hash2(seed, 77) - 0.5) * 0.5;
+      const parts = [
+        limb(0, -0.3, 0, lean * 0.4, hgt * 0.55, 0, r, r * 0.72),
+        limb(lean * 0.4, hgt * 0.5, 0, lean, hgt * 1.04, 0, r * 0.72, r * 0.34),
+      ];
+      // 4-5 branches from the trunk axis up into where the canopy sits.
+      const nb = 4 + Math.floor(hash2(seed, 78) * 2);
+      for (let i = 0; i < nb; i++) {
+        const a = seed + i * (Math.PI * 2 / nb) + hash2(seed, i) * 0.7;
+        const y0 = hgt * (0.52 + hash2(seed, i + 9) * 0.3);
+        const reach = (1.5 + hash2(seed, i + 20) * 1.1) * spread;
+        const y1 = hgt + 0.35 + hash2(seed, i + 30) * 1.15;
+        parts.push(limb(lean * (y0 / hgt), y0, 0,
+          Math.sin(a) * reach, y1, Math.cos(a) * reach, r * 0.42, r * 0.13));
+        // twig continuing from branch end, deeper into foliage
+        parts.push(limb(Math.sin(a) * reach * 0.82, y1 - 0.25, Math.cos(a) * reach * 0.82,
+          Math.sin(a + 0.5) * reach * 1.18, y1 + 0.75, Math.cos(a + 0.5) * reach * 1.18, r * 0.15, r * 0.06));
       }
       return merge(parts);
     };
@@ -646,6 +834,8 @@ export class Engine {
       canopy(3, [[0,0,0,2.6],[-1.9,0.5,0.6,1.7],[1.8,0.7,-0.5,1.8],[0.4,1.5,1.2,1.6],[-0.8,1.3,-1.4,1.5],[1.2,-0.4,1.6,1.3]]),
       canopy(11, [[0,0.3,0,2.3],[2.2,0,0.9,1.6],[-2.0,0.9,-0.8,1.9],[0.9,1.8,-1.1,1.5],[-1.1,1.6,1.3,1.4]]),
       canopy(23, [[0,0,0,2.8],[-2.3,0.2,-0.4,1.5],[2.0,1.0,0.8,1.7],[0,2.0,0,1.7],[1.5,-0.5,-1.7,1.3],[-1.4,-0.3,1.8,1.2]]),
+      canopy(37, [[0,0.6,0,2.2],[-1.6,-0.2,1.1,1.5],[1.7,0.2,1.0,1.45],[0.2,1.7,-0.9,1.5],[-0.9,1.2,-1.6,1.25],[1.3,1.5,0.2,1.15]]),
+      canopy(43, [[0,0,0,2.45],[-2.5,0.7,0.2,1.35],[2.4,0.5,-0.3,1.4],[0,1.3,1.7,1.35],[-0.4,1.1,-1.8,1.3],[0.6,2.1,0.4,1.2]]),
     ];
     const coniferCanopies = [
       canopy(31, [[0,0,0,2.0],[0.7,1.8,0.3,1.6],[-0.6,3.4,-0.3,1.25],[0.3,4.9,0.2,0.9],[0,6.2,0,0.6]]),
@@ -665,23 +855,26 @@ export class Engine {
     // so stands are dense, edges thin out, meadow stays open (sightlines).
     const broad = place(Math.round(1850*dens), (b, h, x, z) => dry(h) && b !== "badlands" &&
       Math.pow(Math.max(0, fd(x, z) - 0.34) / 0.66, 1.6) * 1.15, true);
+    broad.forEach(s => { s.sy = 1; });
     splitInst([branchTrunk(3, 4.6, 0.5), branchTrunk(11, 4.9, 0.46), branchTrunk(23, 4.3, 0.54)],
       trunkMat, broad, s => s.h);
-    splitInst(broadCanopies, leafMat, broad, s => s.h + 6.1 * s.s,
+    splitInst(broadCanopies, leafMat, broad, s => s.h + 5.15 * s.s,
       (s, c) => c.setHSL(0.23 + hash2(s.x, s.z) * 0.13, 0.45 + hash2(s.z, s.x) * 0.25, 0.16 + hash2(s.z, s.x) * 0.15));
     // Conifers: forest bench + a sparse badlands fringe, own cluster field.
     const con = place(Math.round(920*dens), (b, h, x, z) => dry(h) &&
       (b === "badlands" ? 0.10 : Math.pow(Math.max(0, fd(x, z) - 0.42) / 0.58, 1.8) *
         (0.35 + fbm(x * 0.002, z * 0.002, 77) * 0.9)), true);
-    splitInst([branchTrunk(31, 3.6, 0.4), branchTrunk(41, 3.9, 0.36)], trunkMat, con, s => s.h);
+    con.forEach(s => { s.sy = 1; });
+    splitInst([branchTrunk(31, 3.6, 0.4, 0.55), branchTrunk(41, 3.9, 0.36, 0.55)], trunkMat, con, s => s.h);
     // Metasequoia (dawn redwood): layered irregular foliage tiers.
-    splitInst(coniferCanopies, leafMat, con, s => s.h + 3.6 * s.s,
+    splitInst(coniferCanopies, leafMat, con, s => s.h + 3.3 * s.s,
       (s, c) => c.setHSL(0.30 + hash2(s.x, s.z) * 0.09, 0.4 + hash2(s.z, s.x) * 0.2, 0.18 + hash2(s.x, s.z) * 0.15));
     // Araucaria: straight trunk, umbrella crown — upland/badlands fringe.
     const arau = place(Math.round(110*dens), (b, h, x, z) => dry(h) && (b === "badlands" ? 0.5 :
       fd(x, z) > 0.5 && fbm(x * 0.0022, z * 0.0022, 113) > 0.6 ? 0.7 : false), true);
-    inst(branchTrunk(67, 8.5, 0.38), trunkMat, arau, s => s.h);
-    inst(arauCanopy, leafMat, arau, s => s.h + 8.9 * s.s,
+    arau.forEach(s => { s.sy = 1; s.s *= 1.18; });
+    inst(branchTrunk(67, 11.5, 0.42, 1.15), trunkMat, arau, s => s.h);
+    inst(arauCanopy, leafMat, arau, s => s.h + 11.9 * s.s,
       (s, c) => c.setHSL(0.35 + hash2(s.x, s.z) * 0.05, 0.45, 0.24 + hash2(s.z, s.x) * 0.1));
     // Willow-like riparian trees: leaning trunks, wide droopy crowns,
     // only near water (river, creeks, lake shores).
@@ -690,15 +883,19 @@ export class Engine {
       const wd = hf.waterDistAt(x, z);
       return wd < 34 ? Math.max(0, 1 - wd / 34) * 0.95 : false;
     }, true);
-    willows.forEach(s => { s.tilt = 0.10 + hash2(s.x, s.z) * 0.22; });
+    willows.forEach(s => { s.tilt = 0.10 + hash2(s.x, s.z) * 0.22; s.sy = 1; });
     inst(branchTrunk(53, 4.2, 0.46), trunkMat, willows, s => s.h);
-    inst(willowCanopy, leafMat, willows, s => s.h + 4.9 * s.s,
+    inst(willowCanopy, leafMat, willows, s => s.h + 4.55 * s.s,
       (s, c) => c.setHSL(0.26 + hash2(s.x, s.z) * 0.07, 0.48, 0.28 + hash2(s.z, s.x) * 0.14));
     // Ferns: forest understory + riparian, thinning into open land.
     const ferns = place(Math.round(4600*dens), (b, h, x, z) => h > hf.waterLevel + 0.5 && b !== "badlands" &&
       (0.18 + fd(x, z) * 0.95 + (b === "riparian" ? 0.35 : 0)));
-    const fernGeo = new THREE.ConeGeometry(1.55, 0.72, 7); fernGeo.scale(1, 1, 0.72);
-    inst(fernGeo, leafMat, ferns, s => s.h + 0.30 * s.s,
+    const fernGeo = merge(Array.from({ length: 7 }, (_, i) => {
+      const a = i / 7 * Math.PI * 2;
+      const g = new THREE.ConeGeometry(0.34, 1.9, 5); g.scale(1, 1, 0.32); g.translate(0, 0.95, 0);
+      return [g, mat4(0, 0, 0, Math.cos(a) * 1.05, 0, -Math.sin(a) * 1.05)];
+    }));
+    inst(fernGeo, leafMat, ferns, s => s.h - 0.05 * s.s,
       (s, c) => c.setHSL(0.27 + hash2(s.x, s.z) * 0.10, 0.55, 0.20 + hash2(s.z, s.x) * 0.13), false);
     // Fern/shrub groundcover on the open floodplain. NO grass: Hell Creek
     // is pre-grassland (Smithsonian); open ground was fern + low angiosperm
@@ -706,14 +903,52 @@ export class Engine {
     // open areas stay modest clearings inside a mostly forested plain.
     const grass = place(Math.round(4600*dens), (b, h, x, z) => h > hf.waterLevel + 0.6 &&
       (b === "floodplain" ? 0.95 : b === "woodland" ? 0.5 : b === "riparian" || b === "swamp" ? 0.45 : 0.06));
-    const grassGeo = new THREE.ConeGeometry(0.62, 0.8, 5); grassGeo.scale(1.15, 1, 0.8);
-    inst(grassGeo, leafMat, grass, s => s.h + 0.34 * s.s,
+    const grassGeo = merge(Array.from({ length: 5 }, (_, i) => {
+      const a = i / 5 * Math.PI * 2 + 0.6;
+      const g = new THREE.ConeGeometry(0.26, 1.1, 5); g.scale(1, 1, 0.36); g.translate(0, 0.55, 0);
+      return [g, mat4(0, 0, 0, Math.cos(a) * 0.95, 0, -Math.sin(a) * 0.95)];
+    }));
+    inst(grassGeo, leafMat, grass, s => s.h - 0.04 * s.s,
       (s, c) => c.setHSL(0.24 + hash2(s.x, s.z) * 0.10, 0.52, 0.23 + hash2(s.z, s.x) * 0.13), false);
     // Cycads: open prairie/floodplain accents.
     const cycads = place(Math.round(240*dens), (b, h) => (b === "floodplain" || b === "woodland" || b === "riparian") && h > hf.waterLevel + 0.8);
-    inst(new THREE.CylinderGeometry(0.22, 0.34, 1.6, 7), trunkMat, cycads, s => s.h + 0.8 * s.s);
-    inst(new THREE.CylinderGeometry(0.18, 2.15, 0.75, 9), leafMat, cycads, s => s.h + 1.85 * s.s,
+    cycads.forEach(s => { s.sy = 1; s.s *= 0.78; });
+    inst(new THREE.CylinderGeometry(0.2, 0.32, 1.5, 7), trunkMat, cycads, s => s.h + 0.75 * s.s);
+    inst(merge(Array.from({ length: 9 }, (_, i) => {
+      const a = i / 9 * Math.PI * 2;
+      const g = new THREE.ConeGeometry(0.3, 2.2, 5); g.scale(1, 1, 0.3); g.translate(0, 1.1, 0);
+      return [g, mat4(0, 1.5, 0, Math.cos(a) * 1.12, 0, -Math.sin(a) * 1.12)];
+    })), leafMat, cycads, s => s.h,
       (s, c) => c.setHSL(0.34 + hash2(s.x, s.z) * 0.05, 0.5, 0.26 + hash2(s.z, s.x) * 0.12));
+    // Palms: curved trunk + radiating frond crown, wet lowlands.
+    const palms = place(Math.round(260*dens), (b, h, x, z) =>
+      h > hf.waterLevel + 0.4 && h < hf.waterLevel + 9 && hf.waterDistAt(x, z) < 60
+        ? Math.max(0, 1 - hf.waterDistAt(x, z) / 60) * 0.9 : false);
+    palms.forEach(s => { s.sy = 1; });
+    const palmTrunk = merge([limb(0, -0.3, 0, 0.35, 2.6, 0, 0.24, 0.18),
+      limb(0.35, 2.5, 0, 0.95, 4.9, 0, 0.18, 0.13)]);
+    const fronds = [];
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2;
+      const g = new THREE.ConeGeometry(0.34, 3.1, 5); g.scale(1, 1, 0.24); g.translate(0, 1.55, 0);
+      fronds.push([g, mat4(0.95, 4.9, 0, Math.cos(a) * 1.15, 0, -Math.sin(a) * 1.15)]);
+    }
+    inst(palmTrunk, trunkMat, palms, s => s.h);
+    inst(merge(fronds), leafMat, palms, s => s.h,
+      (s, c) => c.setHSL(0.31 + hash2(s.x, s.z) * 0.06, 0.5, 0.24 + hash2(s.z, s.x) * 0.1));
+    // Tree ferns: short trunk, fountain crown, shaded understory.
+    const treeFerns = place(Math.round(340*dens), (b, h, x, z) =>
+      h > hf.waterLevel + 0.6 && fd(x, z) > 0.45 ? 0.8 : false);
+    treeFerns.forEach(s => { s.sy = 1; s.s *= 0.8; });
+    inst(new THREE.CylinderGeometry(0.13, 0.2, 2.4, 6), trunkMat, treeFerns, s => s.h + 1.2 * s.s);
+    const tfFronds = [];
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 + 0.4;
+      const g = new THREE.ConeGeometry(0.42, 2.6, 5); g.scale(1, 1, 0.3); g.translate(0, 1.3, 0);
+      tfFronds.push([g, mat4(0, 2.4, 0, Math.cos(a) * 1.25, 0, -Math.sin(a) * 1.25)]);
+    }
+    inst(merge(tfFronds), leafMat, treeFerns, s => s.h,
+      (s, c) => c.setHSL(0.29 + hash2(s.x, s.z) * 0.07, 0.55, 0.22 + hash2(s.z, s.x) * 0.12));
     // Bushes peak at the forest edge (intermediate density).
     const bushes = place(Math.round(620*dens), (b, h, x, z) => h > hf.waterLevel + 0.6 && b !== "river" &&
       Math.max(0.08, 1 - Math.abs(fd(x, z) - 0.5) * 2.4));
@@ -743,13 +978,42 @@ export class Engine {
     const rocks = place(Math.round(430*dens), (b, h, x, z) => h > hf.waterLevel + 0.3 &&
       (b === "badlands" ? 0.95 : hf.waterDistAt(x, z) < 24 ? 0.4 :
        fbm(x * 0.003, z * 0.003, 91) > 0.62 ? 0.5 : 0.07));
-    inst(new THREE.DodecahedronGeometry(1.1, 0),
+    rocks.forEach(s => { s.sy = 0.5 + hash2(s.x, s.z) * 0.4; }); // flattened, settled
+    const rockGeo = seed => {
+      const g = new THREE.IcosahedronGeometry(1.1, 1);
+      const pos = g.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const n = 0.62 + hash2(Math.round(v.x * 8) + seed * 41,
+          Math.round(v.y * 8) + Math.round(v.z * 8)) * 0.75;
+        v.multiplyScalar(n); v.x *= 1.18; v.z *= 0.86; pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      g.computeVertexNormals(); return g;
+    };
+    splitInst([rockGeo(5), rockGeo(17), rockGeo(29)],
       new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }),
-      rocks, s => s.h + 0.3 * s.s,
+      rocks, s => s.h - 0.18 * s.s, // sunk well into the ground, slope-proof
       (s, c) => c.setHSL(0.07 + hash2(s.x, s.z) * 0.05, 0.12 + hash2(s.z, s.x) * 0.18, 0.34 + hash2(s.x, s.z) * 0.24));
+    // Small stones scattered with the rocks and along banks.
+    const stones = place(Math.round(1100*dens), (b, h, x, z) => h > hf.waterLevel + 0.15 &&
+      (b === "badlands" ? 0.8 : hf.waterDistAt(x, z) < 30 ? 0.55 : 0.12));
+    stones.forEach(s => { s.s *= 0.32; s.sy = 0.45 + hash2(s.z, s.x) * 0.4; });
+    splitInst([rockGeo(43), rockGeo(59)],
+      new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }),
+      stones, s => s.h - 0.1 * s.s,
+      (s, c) => c.setHSL(0.08 + hash2(s.x, s.z) * 0.04, 0.1 + hash2(s.z, s.x) * 0.15, 0.36 + hash2(s.x, s.z) * 0.22));
+    // Tappable flora registry: kind + sphere for tap-to-learn cards.
+    this.floraSpots = [];
+    const regFlora = (kind, spots, yOff, rMul) => spots.forEach(s =>
+      this.floraSpots.push({ kind, x: s.x, y: s.h + yOff * s.s, z: s.z, r: rMul * s.s }));
+    regFlora("broadleaf", broad, 4.4, 3.4); regFlora("metasequoia", con, 5.2, 2.6);
+    regFlora("araucaria", arau, 9.5, 3.6); regFlora("willow", willows, 4.2, 3.4);
+    regFlora("cycad", cycads, 1.4, 1.7); regFlora("fern", ferns, 0.5, 1.5);
+    regFlora("horsetail", reeds, 1.1, 0.9); regFlora("bush", bushes, 0.8, 1.5);
+    regFlora("palm", palms, 4.2, 2.4); regFlora("treefern", treeFerns, 2.2, 1.9);
     this.vegCounts = { broadleaf: broad.length, conifer: con.length, willows: willows.length,
       ferns: ferns.length, groundcover: grass.length, cycads: cycads.length, bushes: bushes.length,
-      logs: logs.length, snags: snags.length, horsetails: reeds.length, cypressKnees: knees.length, rocks: rocks.length };
+      palms: palms.length, treeFerns: treeFerns.length, logs: logs.length, snags: snags.length, horsetails: reeds.length, cypressKnees: knees.length, rocks: rocks.length, stones: stones.length };
     // Collision: spatial hash, circle colliders for trunks/boulders/logs
     // with slide-around; ferns/bushes/grass soft pass-through.
     this.colliders = [];
@@ -1148,8 +1412,29 @@ export class Engine {
     const group = herd.members.length === 1 ? `Solitary ${ages[0]}`
       : `${herd.members.length} animals (${ages.filter(a=>a==="adult").length} adult, ` +
         `${ages.filter(a=>a==="juvenile").length} juvenile, ${ages.filter(a=>a==="baby").length} baby)`;
+    const STORY = {
+      triceratops: "A living shield wall. The great frill rises behind its head like a sunburst, two brow horns point forward over eyes that watch you steadily, and the parrot beak crops ferns while hundreds of cheek teeth shear them to pulp. Adults stand between you and the babies without being told.",
+      torosaurus: "Triceratops' rarer, grander cousin — the frill is enormous, pierced by two great windows, edged with a crown of bony studs. Whether it is truly its own animal or simply a very old Triceratops, paleontologists still argue over coffee.",
+      leptoceratops: "A hornless little ceratopsian, all beak and alertness, built to vanish into the undergrowth. Its frill is a modest collar, not a shield — this animal's defense is its feet.",
+      edmontosaurus: "A duck-billed giant with a broad, flat bill for cropping and a battery of over a thousand teeth grinding plant matter like a mill. Herds move through the floodplain in a slow river of backs, honking through resonating crests. One fossil tail carries a healed Tyrannosaurus bite — it escaped, and lived to tell the bone.",
+      ankylosaurus: "A walking fortress: armor plates and spikes over its back, a tail ending in a fused club of bone that could shatter a predator's shin. It browses low and unhurried, nearly impossible to startle, because almost nothing can hurt it.",
+      pachycephalosaurus: "The dome-headed dinosaur. Its skull roof is solid bone up to 22 centimeters thick, ringed with knobs — built for shoving matches, flank to flank, in the breeding season. Watch the head bob as it sizes up rivals.",
+      thescelosaurus: "A small, quick beaked runner, common as sparrows in this valley. Big eyes, long legs, a stiffened tail for balance — it darts between fern patches and freezes, trusting stillness.",
+      struthiomimus: "The ostrich mimic: long neck, toothless beak, legs made for running. A flock flows through the trees like water, heads up, ready to burst away at the first wrong sound.",
+      anzu: "The 'chicken from hell' — crested, beaked, feathered arms folded at its sides. It struts and clucks through the clearings, a birdlike dinosaur from the family that gave us the oviraptorosaurs.",
+      tyrannosaurus: "The apex of this world. Twelve meters of muscle balanced over the hips, a head as long as a bathtub, jaws that could crush bone and swallow it. It does not roar — listen instead for a rumble you feel in your ribs, and footfalls that arrive before the animal does. There are only two in the whole valley. You are looking at one.",
+      dakotaraptor: "A giant raptor, feathered, with a sickle claw on each foot held clear of the ground like a drawn knife. It hunts in the dusk light, head cocking, listening.",
+      acheroraptor: "A small velociraptorine of the twilight — quick, feathered, sharp-toothed. Its teeth are among the commonest fossils in Hell Creek; in life it was everywhere, and mostly unseen.",
+      quetzalcoatlus: "A giraffe-tall pterosaur with a ten-meter wingspan, stalking the floodplain on folded wings like a monstrous stork. When it launches, it vaults into the air on all fours and the sky seems to unfold.",
+      borealosuchus: "A crocodylian of the rivers, basking log-still at the bank with only eyes and nostrils above water. Its bellow rolls across the creek at dusk, a sound crocodiles have made for a hundred million years.",
+      basilemys: "A thick-shelled land turtle the size of a coffee table, ambling the riverbanks. Its shell is a fortress that outlasts almost everything; even Tyrannosaurus would think twice.",
+      alphadon: "A small opossum-like mammal of the night forest floor — one of our own distant kin, living in the dinosaurs' shadow, sniffing out insects and eggs while giants sleep.",
+      avisaurus: "An early bird of the canopy, toothed beak and clawed wings, singing at dawn from the branches. Birds like this are the dinosaurs that survived.",
+      gar: "An armored river fish in a coat of diamond scales, rolling at the surface at dusk. Gar still swim American rivers today, nearly unchanged.",
+    };
     return {
       name: sp.name || herd.label,
+      story: STORY[herd.species] || sp.note || "",
       now: `Right now: ${behaviorWord(herd)} · ${this.clock.phase}, Day ${this.clock.day} · about ${Math.round(herd.playerDist || 0)} m away`,
       size: `About ${sp.len} m long, ${sp.h} m at the ${sp.plan === "quad" ? "shoulder/hip" : "hip"} (adult) — you are 1.85 m`,
       diet, group,
@@ -1157,8 +1442,92 @@ export class Engine {
         : sp.flee ? "Skittish — approach slowly, crouching helps"
         : "Calm unless crowded — adults face you if alarmed",
       evidence: sp.note || "Known from Hell Creek fossils.",
-      inference: "Daily rhythm, calls, colors, and group life here are reasoned guesses from living relatives and the fossil record, labelled as inference in RESEARCH.md — not proven fact.",
+      inference: "Its colors, voice, and daily rhythm are reasoned from living relatives — birds and crocodylians — and from the bones themselves. Plausible, not proven: that honesty is part of the exhibit.",
     };
+  }
+  floraCard(kind, dist) {
+    const F = {
+      broadleaf: ["Plane-tree / magnolia relative", "Canopy tree, 12-20 m — trunk forks into branches under a broad crown",
+        "Shade and leaf litter for the forest floor; seeds and leaves feed browsers",
+        "Dense forest stands", "Look up: lobed leaves, peeling bark patches",
+        "Platanoid and magnoliid leaves are among the commonest Hell Creek plant fossils; flowering trees already dominated the flora.",
+        "Exact species mix and crown shape are reasoned from leaf fossils and living relatives."],
+      metasequoia: ["Metasequoia (dawn redwood)", "Conifer, 15-25 m — straight trunk, layered feathery tiers",
+        "Swamp and floodplain forest; fallen needles acidify the soil",
+        "Forest benches and wet ground", "Feathery opposite branchlets, small round cones",
+        "Metasequoia fossils are abundant in Late Cretaceous North America; the genus survives today in China.",
+        "Tier spacing and color here follow the living tree."],
+      araucaria: ["Araucaria relative", "Emergent conifer, 20-30 m — long bare trunk, umbrella crown on top",
+        "Upland landmark tree; heavy seeds feed ground animals",
+        "Badlands fringe and uplands", "Whorled branches only near the top, stiff sharp leaves",
+        "Araucarian conifers were widespread in the Cretaceous; Hell Creek material is fragmentary, so this tree is labelled inference.",
+        "The umbrella silhouette follows living Araucaria."],
+      willow: ["Willow-like riparian tree", "8-14 m — leaning trunk, wide drooping crown over the water",
+        "Bank shade, roots hold the shore, leaves drop into the creek",
+        "River, creek and lake edges", "Narrow leaves, crown leaning toward light over water",
+        "Salicoid leaves occur in Hell Creek deposits; true willows were still young as a group.",
+        "The drooping habit is borrowed from living riparian trees."],
+      cycad: ["Cycad", "1-2 m — squat trunk, rosette of stiff palm-like fronds",
+        "Ancient seed plant; toxic seeds, tough leaves few animals eat",
+        "Open floodplain and woodland edge", "Fronds radiate from one crown point",
+        "Cycad foliage is known from Late Cretaceous floras; the group is far older than flowers.",
+        "Trunk height here is modest, like living Zamia."],
+      fern: ["Fern", "Knee-to-waist fronds in the understory",
+        "Groundcover where dinosaurs walk — no grass existed yet",
+        "Forest floor and banks", "Divided fronds unrolling from a central crown",
+        "Fern spores and fronds are common Hell Creek fossils; open ground was fern and shrub, not grassland.",
+        "Frond density follows modern fern understory."],
+      horsetail: ["Horsetail (Equisetum)", "Jointed green stems, 1-2 m, in stands at the water edge",
+        "Bank stabilizer; silica-rich stems, poor eating",
+        "Every creek and pond margin", "Bamboo-like joints, whorls of tiny branches",
+        "Equisetum is a living fossil — Hell Creek stems look much like modern horsetails.",
+        "Stand density here is for readability."],
+      bush: ["Flowering shrub", "Waist-to-head-high shrub at the forest edge",
+        "Flowers for early pollinators, berries and browse at dinosaur height",
+        "Forest edges and clearings", "Small leaves, scattered pale blooms",
+        "Angiosperm shrubs diversified through the Cretaceous; Hell Creek leaf floras are rich in them.",
+        "Which shrub species this is, we honestly cannot say from leaves alone."],
+      flower: ["Wildflower field", "Heads 15-26 cm across on knee-to-waist stems",
+        "Early flowers feeding beetles and other first pollinators",
+        "Clearings in the floodplain forest", "Six petals around a golden center, in dense patches",
+        "Flowering plants were about 90% of Hell Creek flora; magnolia relatives bore large simple blooms.",
+        "Petal colors are a guess — pigments rarely fossilize."],
+      magnolia: ["Magnolia-like bloom", "Shrub flower 22-31 cm across, eight pale petals",
+        "Beetle-pollinated; tough petals withstand clumsy visitors",
+        "Flowering shrubs in clearings", "Large cupped white-pink petals, cone-like center",
+        "Magnoliid flowers and leaves are well documented in Late Cretaceous deposits.",
+        "Scent and exact petal count are inference."],
+      lily: ["Water lily", "Bloom 15-22 cm across on a pad up to 77 cm wide",
+        "Shade and shelter for fish and frogs at the surface",
+        "Ponds, lakes and quiet river edges", "Round pads with a notch, petals opening at the surface",
+        "Nymphaeaceae (water-lily family) fossils occur in Cretaceous freshwater deposits.",
+        "Pad size follows living Nymphaea."],
+      palm: ["Sabal palm relative", "5-8 m — curved trunk, fan of stiff fronds",
+        "Wet lowland tree; fruit and shelter at the water edge",
+        "Swamp, riparian and lake margins", "Fronds radiate from one crown point, dead skirt below",
+        "Palm fossils (Sabalites and relatives) occur in Late Cretaceous North American floras.",
+        "Frond shape follows living Sabal."],
+      treefern: ["Tree fern", "2-4 m — slender trunk, fountain of divided fronds",
+        "Shaded understory; spores, not seeds or flowers",
+        "Damp forest interior", "Fronds arch out from a single crown",
+        "Tree-fern relatives (Cyatheaceae) have a long fossil record into the Cretaceous.",
+        "Crown fullness follows living tree ferns."],
+      birds: ["Small early birds", "Sparrow-to-crow sized, feathered, beaked",
+        "Insects and seeds; they burst up when something big approaches",
+        "Ground and low branches near cover", "Pecking, hopping, then a scattered flush",
+        "Enantiornithine birds were diverse in the Late Cretaceous; Avisaurus is a Hell Creek example.",
+        "This flock's exact species is a composite."],
+    }[kind] || ["Plant", "—", "—", "—", "—", "Hell Creek flora.", "Inference."];
+    return { name: F[0], story: F[1] + ". " + F[4] + ".",
+      now: `About ${Math.round(dist)} m away · ${this.clock.phase}, Day ${this.clock.day}`,
+      labels: ["Size", "Role", "Where it grows", "Look for"],
+      size: F[1], diet: F[2], group: F[3], temperament: F[4],
+      evidence: F[5], inference: F[6] };
+  }
+  openFloraCard(kind, dist) {
+    this.closeAllViews("species");
+    this.clearInputState?.();
+    this.hud?.showSpeciesCard?.(this.floraCard(kind, dist));
   }
   openSpeciesCard(herd) {
     if (!herd) return;
@@ -1381,7 +1750,8 @@ export class Engine {
     // patches in clearings + magnolia-like blooms on shrubs + lilies.
     // Petal/center/stem meshes are split by quadrant and frustum-culled.
     const dummy = new THREE.Object3D();
-    const std = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: false });
+    const std = c => this._windSway(
+      new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: false }), 0.05);
     const wl = this.baseWaterLevel ?? this.world.waterLevel ?? 2.2;
     const cols = [0xf6efe0, 0xeaa9c4, 0xf2d98a, 0xd98ab0, 0xffffff].map(c => new THREE.Color(c));
     const centerCol = new THREE.Color(0xe8a83c);
@@ -1394,16 +1764,18 @@ export class Engine {
       if (ch < wl + 0.9 || ch > 24) continue;
       if (this.heightfield.forestDensityAt(cx, cz) > 0.48) continue; // clearings
       patches++; this._flowerPatchCenters.push([cx, cz]);
-      const pr = 8 + hash2(i, 3, 983) * 11, n = 48;
+      const patchCols = [[0,4],[1,3],[2,0],[1,4],[3,2]][i % 5].map(j => cols[j]);
+      const patchPetals = [6, 5, 8, 6, 5][i % 5];
+      const pr = 5.5 + hash2(i, 3, 983) * 7, n = 72; // tighter, denser fields
       for (let k = 0; k < n; k++) {
         const a = hash2(i * 31 + k, 1, 967) * Math.PI * 2;
         const d = Math.sqrt(hash2(i * 31 + k, 2, 963)) * pr;
         const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
         const h = this.heightfield.heightAt(x, z);
         if (h < wl + 0.6) continue;
-        flowers.push({ x, y: h, z, stem: 0.55 + hash2(k, i, 959) * 0.5,
-          scale: 0.95 + hash2(k, i, 953) * 0.65, petals: 6,
-          color: cols[Math.floor(hash2(k, i, 947) * cols.length) % cols.length] });
+        flowers.push({ x, y: h, z, stem: 0.45 + hash2(k, i, 959) * 0.5, // knee-to-waist
+          scale: 0.07 + hash2(k, i, 953) * 0.05, petals: patchPetals, // head 15-26 cm across
+          color: patchCols[Math.floor(hash2(k, i, 947) * patchCols.length) % patchCols.length] });
       }
     }
     this._flowerPatches = patches;
@@ -1418,7 +1790,7 @@ export class Engine {
       for (let k = 0; k < 3; k++)
         flowers.push({ x: x + (hash2(i * 7 + k, 1, 967) - 0.5) * 1.6,
           y: h + 0.55, z: z + (hash2(i * 7 + k, 4, 959) - 0.5) * 1.6,
-          stem: 0.35 + hash2(i + k, 2, 963) * 0.4, scale: 1.7 + hash2(i + k, 6, 953) * 0.8,
+          stem: 0.2 + hash2(i + k, 2, 963) * 0.25, scale: 0.1 + hash2(i + k, 6, 953) * 0.045, // magnolia bloom 22-31 cm
           petals: 8, color: cols[k % 2 ? 0 : 1] });
     }
     const shrubMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), std(0x4a6e38), Math.max(1, shrubs.length));
@@ -1439,20 +1811,20 @@ export class Engine {
         const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
         if (this.heightfield.heightAt(x, z) > wl - 0.15) continue;
         pads.push([x, z, hash2(i, 9, 929)]);
-        if (i % 3 === 0) flowers.push({ x, y: wl + 0.02, z, stem: 0.16,
-          scale: 1.0 + hash2(i, 9, 929) * 0.5, petals: 8, color: cols[i % 2 ? 1 : 4] });
+        if (i % 3 === 0) flowers.push({ x, y: wl + 0.02, z, stem: 0.07,
+          scale: 0.07 + hash2(i, 9, 929) * 0.03, petals: 8, color: cols[i % 2 ? 1 : 4] }); // lily bloom 15-22 cm
       }
     const padGeo = new THREE.CircleGeometry(0.55, 12); padGeo.rotateX(-Math.PI / 2);
     const padMesh = new THREE.InstancedMesh(padGeo, std(0x3e6e42), Math.max(1, pads.length));
     pads.forEach(([x, z, t], i) => {
       dummy.position.set(x, wl + 0.05, z); dummy.rotation.set(0, i * 2.1, 0);
-      const sc = 0.7 + t * 1.1; dummy.scale.set(sc, 1, sc); dummy.updateMatrix();
+      const sc = 0.32 + t * 0.38; dummy.scale.set(sc, 1, sc); // pad 35-77 cm across dummy.updateMatrix();
       padMesh.setMatrixAt(i, dummy.matrix);
     });
     // Petals / centers / stems, quadrant-split for frustum culling.
     const petalGeo = new THREE.SphereGeometry(1, 8, 6);
     petalGeo.scale(0.30, 0.075, 0.58); petalGeo.translate(0, 0, 0.50);
-    const centerGeo = new THREE.SphereGeometry(0.16, 8, 6); centerGeo.scale(1, 0.62, 1);
+    const centerGeo = new THREE.SphereGeometry(0.2, 8, 6); centerGeo.scale(1, 0.7, 1);
     const stemGeo = new THREE.CylinderGeometry(0.022, 0.032, 1, 5); stemGeo.translate(0, 0.5, 0);
     const quad = f => (f.x >= 0 ? 1 : 0) + (f.z >= 0 ? 2 : 0);
     for (let q = 0; q < 4; q++) {
@@ -1460,20 +1832,20 @@ export class Engine {
       if (!fs.length) continue;
       const petalCount = fs.reduce((a, f) => a + f.petals, 0);
       const petals = new THREE.InstancedMesh(petalGeo,
-        new THREE.MeshStandardMaterial({ roughness: 0.72, flatShading: false }), petalCount);
+        this._windSway(new THREE.MeshStandardMaterial({ roughness: 0.72, flatShading: false }), 0.085), petalCount);
       const centers = new THREE.InstancedMesh(centerGeo, std(0xe8a83c), fs.length);
-      const stems = new THREE.InstancedMesh(stemGeo, std(0x3f6b34), fs.length);
+      const stems = new THREE.InstancedMesh(stemGeo, std(0x4d7d3a), fs.length);
       let pi = 0;
       fs.forEach((f, i) => {
         const hy = f.y + f.stem;
         dummy.position.set(f.x, f.y, f.z); dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, f.stem, 1); dummy.updateMatrix();
+        dummy.scale.set(0.85, f.stem, 0.85); dummy.updateMatrix(); // slender stem
         stems.setMatrixAt(i, dummy.matrix);
         dummy.position.set(f.x, hy, f.z); dummy.scale.setScalar(f.scale);
         dummy.updateMatrix(); centers.setMatrixAt(i, dummy.matrix);
         for (let k = 0; k < f.petals; k++) {
           dummy.position.set(f.x, hy, f.z);
-          dummy.rotation.set(-0.42, k / f.petals * Math.PI * 2, 0, "YXZ");
+          dummy.rotation.set(-0.24, k / f.petals * Math.PI * 2, 0, "YXZ");
           dummy.scale.setScalar(f.scale); dummy.updateMatrix();
           petals.setMatrixAt(pi, dummy.matrix);
           petals.setColorAt(pi, f.color); pi++;
@@ -1485,6 +1857,13 @@ export class Engine {
       }
     }
     this._flowerCount = flowers.length;
+    this.floraSpots = this.floraSpots || [];
+    for (const [cx, cz] of this._flowerPatchCenters)
+      this.floraSpots.push({ kind: "flower", x: cx, y: this.heightfield.heightAt(cx, cz) + 0.7, z: cz, r: 7 });
+    for (const [x, h, z] of shrubs.slice(0, 300))
+      this.floraSpots.push({ kind: "magnolia", x, y: h + 1.1, z, r: 1.6 });
+    for (const [x, z] of pads.filter((_, i) => i % 4 === 0))
+      this.floraSpots.push({ kind: "lily", x, y: wl + 0.3, z, r: 1.1 });
     for (const m of [shrubMesh, padMesh]) {
       m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; this.scene.add(m);
     }
@@ -2651,7 +3030,25 @@ export class Engine {
           if (hits.length && hits[0].distance < bestD) { bestD = hits[0].distance; best = herd; }
         }
       }
-      if (best) this.openSpeciesCard(best);
+      if (best) { this.openSpeciesCard(best); return; }
+      // Tap anything else alive: flora registry + bird flock, ray-sphere.
+      const origin = ray.ray.origin, dir = ray.ray.direction;
+      let hit = null, hitD = 1e9;
+      const testSpot = (kind, x, y, z, r) => {
+        const ox = x - origin.x, oy = y - origin.y, oz = z - origin.z;
+        const along = ox * dir.x + oy * dir.y + oz * dir.z;
+        if (along < 2 || along > 190) return;
+        const px = origin.x + dir.x * along - x, py = origin.y + dir.y * along - y,
+              pz = origin.z + dir.z * along - z;
+        if (px * px + py * py + pz * pz < r * r && along < hitD) { hitD = along; hit = kind; }
+      };
+      for (const f of this.floraSpots || []) {
+        if (Math.abs(f.x - this.player.pos.x) > 200 || Math.abs(f.z - this.player.pos.z) > 200) continue;
+        testSpot(f.kind, f.x, f.y, f.z, f.r);
+      }
+      const perch = this._sl?.perch;
+      if (perch) testSpot("birds", perch.x, this.heightfield.heightAt(perch.x, perch.z) + 1.2, perch.z, 6);
+      if (hit) this.openFloraCard(hit, hitD);
     });
     const end = e => {
       this._pointers.delete(e.pointerId); this._pinchD = 0;
@@ -3048,8 +3445,17 @@ export class Engine {
     this.skyMat.uniforms.top.value.copy(sky.top).lerp(grey, cloud * 0.75);
     this.skyMat.uniforms.hor.value.copy(sky.hor).lerp(grey, cloud * 0.65);
     this.scene.fog.color.copy(sky.fog).lerp(grey, cloud * 0.7);
-    this.scene.fog.near = (elevation < -0.05 ? 90 : 180) * (1 - cloud * 0.45);
-    this.scene.fog.far = (elevation < -0.05 ? 780 : 1150) * (1 - cloud * 0.42);
+    const riverFog = this.weather?.riverFog || 0, haze = this.weather?.haze || 0;
+    const flash = (this.weather?.flash || 0) * (1 - (this.caveDark || 0));
+    this.scene.fog.near = (elevation < -0.05 ? 90 : 180) * (1 - cloud * 0.45) * (1 - riverFog * 0.55);
+    this.scene.fog.far = (elevation < -0.05 ? 780 : 1150) * (1 - cloud * 0.42) * (1 - riverFog * 0.52) * (1 - haze * 0.22);
+    if (riverFog > 0.02) this.scene.fog.color.lerp(new THREE.Color(0xe4ecec), riverFog * 0.55);
+    if (haze > 0.02) this.scene.fog.color.lerp(new THREE.Color(0xeeddba), haze * 0.4);
+    if (flash > 0.02) {
+      this.skyMat.uniforms.top.value.lerp(new THREE.Color(0xcdd9f2), flash * 0.75);
+      this.skyMat.uniforms.hor.value.lerp(new THREE.Color(0xe6edfb), flash * 0.85);
+      this.scene.fog.color.lerp(new THREE.Color(0xdfe8f8), flash * 0.7);
+    }
     const p = this.player.pos;
     const sunDir = new THREE.Vector3(Math.cos(azimuth) * 0.85, Math.max(elevation, -0.4), Math.sin(azimuth) * 0.55).normalize();
     this.sun.position.copy(p).addScaledVector(sunDir, 320);
@@ -3059,7 +3465,7 @@ export class Engine {
     const dark = this.caveDark || 0, keep = 1 - dark * 0.985;
     this.sun.color.copy(sky.sun); this.sun.intensity = sky.si * keep * (1 - cloud * 0.72);
     this.sun.castShadow = elevation > 0.02 && dark < 0.6;
-    this.hemi.color.copy(sky.hor); this.hemi.intensity = sky.hi * keep * (1 - cloud * 0.35) + dark * 0.012;
+    this.hemi.color.copy(sky.hor); this.hemi.intensity = sky.hi * keep * (1 - cloud * 0.35) + dark * 0.012 + flash * 2.6 * keep;
     this.moon.intensity = (elevation < -0.08 ? 1.4 : elevation < 0.05 ? 0.45 : 0) * keep; // blue-silver moonlight
     if (dark > 0.02) {
       this.scene.fog.color.copy(sky.fog).lerp(new THREE.Color(0x050403), dark);
@@ -3093,7 +3499,7 @@ export class Engine {
       if (this._visitT <= 0) { this._visitT = 1.2; this._markVisited(); if (this._mapOpen) this._drawMap();
         const wd = this.heightfield.waterDistAt(this.player.pos.x, this.player.pos.z);
         this.audio.update({ phase: this.clock.phase, caveDark: this.caveDark || 0,
-          waterNear: Math.max(0, 1 - wd / 90) * 0.09, rain: this.weather.intensity }); }
+          waterNear: Math.max(0, 1 - wd / 90) * 0.09, rain: this.weather.intensity, gust: this.weather.gust }); }
       // Footsteps synced to stride phase; surface from biome/water/cave.
       { const p = this.player, stride = Math.floor(p.walkCycle / Math.PI);
         if (stride !== this._lastStride && Math.abs(p.speed) > 0.4 && p.grounded) {
@@ -3103,19 +3509,33 @@ export class Engine {
           this.audio.footstep(surf === "floodplain" || surf === "woodland" || surf === "riparian" ? "forest" : surf,
             Math.abs(p.speed) > 6);
         } }
-      // Dinosaur calls: random nearby group, spatialized.
-      this._audioCallT = (this._audioCallT ?? 6) - dt;
+      // Dinosaur calls: nearest herd per species within its audible range,
+      // weighted toward close animals but never the same species twice in a
+      // row when another is in earshot — so the valley does not sound like
+      // one animal booming. Spatialized; species key picks the voice.
+      this._audioCallT = (this._audioCallT ?? 4) - dt;
       if (this._audioCallT <= 0) {
-        this._audioCallT = 5 + Math.random() * 9;
-        const near = (this.herds || []).filter(h => h.sp?.call && (h.playerDist ?? 999) < 620);
-        if (near.length) {
-          near.sort((x, y) => (x.playerDist || 999) - (y.playerDist || 999));
-          const h = near[Math.floor(Math.random() * Math.min(3, near.length))];
+        this._audioCallT = 4 + Math.random() * 7;
+        const bySpecies = new Map();
+        for (const h of this.herds || []) {
+          if (!h.sp?.call) continue;
+          const range = (h.sp.len || 4) >= 6 ? 620 : (h.sp.len || 4) >= 3 ? 340 : 210;
+          if ((h.playerDist ?? 999) > range) continue;
+          const cur = bySpecies.get(h.species);
+          if (!cur || h.playerDist < cur.playerDist) bySpecies.set(h.species, h);
+        }
+        let cands = [...bySpecies.values()];
+        if (cands.length > 1) cands = cands.filter(h => h.species !== this._lastCallSpecies);
+        if (cands.length) {
+          let total = 0; const weights = cands.map(h => { const w = 1 / (35 + (h.playerDist || 999)); total += w; return w; });
+          let r = Math.random() * total, h = cands[cands.length - 1];
+          for (let i = 0; i < cands.length; i++) { r -= weights[i]; if (r <= 0) { h = cands[i]; break; } }
+          this._lastCallSpecies = h.species;
           const dx = h.center.x - this.player.pos.x, dz = h.center.z - this.player.pos.z;
           const d = Math.max(1, Math.hypot(dx, dz));
           const view = this.camYaw + Math.PI;
           const pan = Math.max(-1, Math.min(1, (dx * -Math.cos(view) + dz * Math.sin(view)) / d * -1));
-          this.audio.call(h.sp.call, d, pan, h.sp.len || 4);
+          this.audio.call(h.sp.call, d, pan, h.sp.len || 4, h.species);
         }
       }
       // Big-animal footfalls when a large animal walks nearby.
@@ -3125,7 +3545,9 @@ export class Engine {
         for (const h of this.herds || []) {
           if ((h.sp?.len || 0) < 6 || (h.playerDist ?? 999) > 85) continue;
           const moving = h.members.some(m => m.speed > 0.25);
-          if (moving) { this.audio.thump(Math.min(0.8, 26 / Math.max(14, h.playerDist)), 0); break; }
+          if (moving) { // footfall pitch by bulk: rex deepest, others higher/quieter
+            const f = h.species === "tyrannosaurus" ? 40 : Math.max(52, 96 - (h.sp.len || 6) * 4);
+            this.audio.thump(Math.min(0.65, 20 / Math.max(14, h.playerDist)), 0, f); break; }
         }
       }
       this._updateWeather(dt); this._updateNestSeason(dt);

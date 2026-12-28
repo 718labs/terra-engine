@@ -104,12 +104,12 @@ export class TerraAudio {
     this.rainGain = g;
   }
   // Called ~1/sec by engine: phase ambience + water proximity + cave.
-  update({ phase, caveDark, waterNear, rain }) {
+  update({ phase, caveDark, waterNear, rain, gust = 0.25 }) {
     if (!this.ctx) return;
     this.phase = phase; this.caveDark = caveDark || 0;
     const t = this.ctx.currentTime;
     this.verbGain.gain.linearRampToValueAtTime(0.05 + this.caveDark * 0.85, t + 0.6);
-    this.windGain.gain.linearRampToValueAtTime((phase === "night" ? 0.022 : 0.038) * (1 - this.caveDark * 0.8), t + 1);
+    this.windGain.gain.linearRampToValueAtTime((phase === "night" ? 0.02 : 0.03) * (1 - this.caveDark * 0.8) + gust * gust * 0.11 * (1 - this.caveDark), t + 0.8);
     this.waterGain.gain.linearRampToValueAtTime(Math.min(0.09, waterNear || 0), t + 0.8);
     if (this.rainGain) this.rainGain.gain.linearRampToValueAtTime((rain || 0) * 0.11 * (1 - this.caveDark * 0.85), t + 1.2);
     this._chirpT -= 1;
@@ -163,11 +163,11 @@ export class TerraAudio {
     src.start(t, Math.random()); src.stop(t + 0.35);
     if (surface === "cave") this.thump(0.12, 0); // echo body
   }
-  thump(vol = 0.5, pan = 0) { // big-animal footfall / knockdown
+  thump(vol = 0.5, pan = 0, freq = 64) { // big-animal footfall / knockdown
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = "sine"; o.frequency.setValueAtTime(64, t);
-    o.frequency.exponentialRampToValueAtTime(34, t + 0.22);
+    o.type = "sine"; o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(freq * 0.55, t + 0.22);
     g.gain.setValueAtTime(vol * 0.5, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
     o.connect(g).connect(this._out(pan, 0.5));
@@ -182,70 +182,135 @@ export class TerraAudio {
     src.connect(f).connect(g).connect(this._out(pan, 0.4));
     src.start(t, Math.random()); src.stop(t + 0.55);
   }
-  // Spatialized dinosaur call. dist meters, pan -1..1, size ~length m.
-  call(type, dist, pan, size = 4) {
+  // Thunder: crack + rolling rumble, delayed after the flash by distance.
+  thunder(delay = 1, strength = 0.7) {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx, t = ctx.currentTime + delay;
+    const crack = this._src(this.noiseBuf), cf = ctx.createBiquadFilter(), cg = ctx.createGain();
+    cf.type = "lowpass"; cf.frequency.setValueAtTime(3200, t);
+    cf.frequency.exponentialRampToValueAtTime(220, t + 0.5);
+    cg.gain.setValueAtTime(0, t);
+    cg.gain.linearRampToValueAtTime(strength * 0.5, t + 0.03);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    crack.connect(cf).connect(cg).connect(this._out((Math.random() - 0.5) * 0.8, 0.9));
+    crack.start(t, Math.random()); crack.stop(t + 0.8);
+    for (let i = 0; i < 3; i++) {
+      const src = this._src(this.noiseBuf), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = "lowpass"; f.frequency.value = 130 - i * 25;
+      const d0 = t + 0.15 + i * (0.7 + Math.random() * 0.5);
+      g.gain.setValueAtTime(0, d0);
+      g.gain.linearRampToValueAtTime(strength * (0.55 - i * 0.13), d0 + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, d0 + 2.2);
+      src.connect(f).connect(g).connect(this._out(0, 1.1));
+      src.start(d0, Math.random()); src.stop(d0 + 2.4);
+    }
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(48, t);
+    o.frequency.exponentialRampToValueAtTime(30, t + 2.4);
+    og.gain.setValueAtTime(0, t);
+    og.gain.linearRampToValueAtTime(strength * 0.4, t + 0.3);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+    o.connect(og).connect(this._out(0, 0.8)); o.start(t); o.stop(t + 3);
+  }
+  // Spatialized dinosaur call. dist meters, pan -1..1, size ~length m,
+  // species = SPECIES key. Voices are deliberately exaggerated and pitched
+  // into phone-speaker range (fundamentals mostly 100-2000 Hz with audible
+  // harmonics) so species are identifiable by ear; rex stays deepest.
+  // Anatomy/size inference only — see RESEARCH.md.
+  call(type, dist, pan, size = 4, species = "") {
     if (!this.ctx || this.muted || !type) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const vol = Math.min(0.85, Math.max(size * 14, 55) / Math.max(18, dist)) * 0.55; // small species audible up close
-    if (vol < 0.008) return;
-    const out = this._out(pan, 0.65);
-    const tone = (f0, f1, dur, type2, v, delay = 0) => {
+    const vol = Math.min(0.85, Math.max(size * 14, 115) / Math.max(18, dist)) * 0.6;
+    if (vol < 0.01) return;
+    const out = this._out(pan, 0.3);
+    const tone = (f0, f1, dur, wave, v, delay = 0) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = type2; o.frequency.setValueAtTime(f0, t + delay);
+      o.type = wave; o.frequency.setValueAtTime(f0, t + delay);
       o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + delay + dur);
+      g.gain.setValueAtTime(0, t + delay);
+      g.gain.linearRampToValueAtTime(v, t + delay + Math.min(0.05, dur * 0.2));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+      o.connect(g).connect(out); o.start(t + delay); o.stop(t + delay + dur + 0.05);
+    };
+    const noise = (filterType, freq, dur, v, delay = 0) => {
+      const src = this._src(this.noiseBuf), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = filterType; f.frequency.value = freq;
       g.gain.setValueAtTime(0, t + delay);
       g.gain.linearRampToValueAtTime(v, t + delay + dur * 0.25);
       g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
-      o.connect(g).connect(out); o.start(t + delay); o.stop(t + delay + dur + 0.05);
-      return o;
+      src.connect(f).connect(g).connect(out);
+      src.start(t + delay, Math.random()); src.stop(t + delay + dur + 0.05);
     };
-    // Distinct voices by anatomy/size (inference, RESEARCH.md):
-    // ceratopsian grunt, hadrosaur crest honk, rex infrasound,
-    // raptor hiss, small chirp/trill/bark, croc bellow, azhdarchid croak.
-    if (type === "grunt" || type === "softgrunt") { // ceratopsian/turtle: short nasal pulses
-      const f = type === "grunt" ? 92 : 140, v = type === "grunt" ? vol : vol * 0.5;
-      for (let i = 0; i < 3; i++) {
-        tone(f, f * 0.78, 0.32, "triangle", v, i * 0.42);
-        tone(f * 2.1, f * 1.7, 0.24, "sine", v * 0.4, i * 0.42);
-      }
-    } else if (type === "bark") { // pachycephalosaurus: sharp bark-chirp
-      tone(620, 380, 0.16, "square", vol * 0.28);
-      tone(740, 460, 0.14, "square", vol * 0.24, 0.22);
-    } else if (type === "croak") { // azhdarchid: dry bill-clatter croak
-      for (let i = 0; i < 4; i++) tone(240 - i * 25, 170 - i * 18, 0.13, "sawtooth", vol * 0.30, i * 0.19);
-    } else if (type === "bellow") { // borealosuchus: croc bellow
-      tone(52, 40, 1.5, "sine", vol);
-      tone(104, 82, 1.2, "triangle", vol * 0.45, 0.1);
-      tone(48, 38, 1.1, "sine", vol * 0.8, 1.7);
-    } else if (type === "boom" || type === "groan") { // closed-mouth boom
-      const f = type === "boom" ? 58 : 74;
-      tone(f, f * 0.72, 1.7, "sine", vol);
-      tone(f * 2.02, f * 1.5, 1.4, "sine", vol * 0.35);
-      tone(f, f * 0.8, 1.2, "sine", vol * 0.7, 1.9);
-    } else if (type === "rumble") { // rex: infrasonic-leaning + breath
-      tone(38, 27, 2.6, "sine", vol * 1.15);
-      tone(76, 55, 2.2, "triangle", vol * 0.4);
-      const src = this._src(this.noiseBuf), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      f.type = "lowpass"; f.frequency.value = 240;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * 0.35, t + 0.7);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
-      src.connect(f).connect(g).connect(out); src.start(t, Math.random()); src.stop(t + 2.7);
-    } else if (type === "honk") { // hadrosaur crest resonance guess
-      const o = tone(196, 147, 1.15, "sawtooth", vol * 0.30);
-      tone(392, 294, 1.0, "sine", vol * 0.5);
-      tone(588, 441, 0.8, "sine", vol * 0.22);
-    } else if (type === "hiss") {
-      const src = this._src(this.noiseBuf), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      f.type = "highpass"; f.frequency.value = 2600;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * 0.5, t + 0.18);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-      src.connect(f).connect(g).connect(out); src.start(t, Math.random()); src.stop(t + 1);
-      tone(880, 620, 0.5, "square", vol * 0.10, 0.35);
-    } else if (type === "trill") {
-      for (let i = 0; i < 5; i++) tone(1500 - i * 90, 1250 - i * 90, 0.14, "sine", vol * 0.45, i * 0.17);
-    } else { // chirp
-      tone(1150, 820, 0.22, "sine", vol * 0.5);
-      tone(1250, 900, 0.2, "sine", vol * 0.4, 0.3);
+    switch (species) {
+      case "tyrannosaurus": // deepest: infrasonic fundamental + audible harmonics + breath, two swells
+        tone(34, 25, 2.8, "sine", vol * 1.25); tone(68, 52, 2.5, "triangle", vol * 0.75);
+        tone(102, 80, 2.0, "sine", vol * 0.4); tone(136, 110, 1.5, "sine", vol * 0.18);
+        noise("lowpass", 320, 2.6, vol * 0.4);
+        tone(30, 23, 1.8, "sine", vol * 0.9, 1.6); tone(60, 47, 1.6, "triangle", vol * 0.5, 1.6);
+        return;
+      case "edmontosaurus": // crest honk: two-tone, harmonic-rich, answered higher
+        tone(330, 255, 0.75, "sawtooth", vol * 0.42); tone(660, 510, 0.7, "sine", vol * 0.5);
+        tone(990, 780, 0.55, "sine", vol * 0.22);
+        tone(372, 292, 0.65, "sawtooth", vol * 0.36, 0.9); tone(744, 584, 0.6, "sine", vol * 0.42, 0.9);
+        return;
+      case "triceratops": // three short nasal grunts
+        for (let i = 0; i < 3; i++) { tone(152, 116, 0.3, "triangle", vol * 0.95, i * 0.4);
+          tone(304, 238, 0.22, "sine", vol * 0.45, i * 0.4); }
+        return;
+      case "torosaurus": // two slower, deeper grunts
+        for (let i = 0; i < 2; i++) { tone(118, 90, 0.45, "triangle", vol, i * 0.62);
+          tone(236, 184, 0.34, "sine", vol * 0.45, i * 0.62); }
+        return;
+      case "ankylosaurus": // one long low groan, detuned pair
+        tone(97, 78, 1.7, "triangle", vol * 0.9); tone(103, 83, 1.7, "sine", vol * 0.55);
+        tone(194, 160, 1.3, "sine", vol * 0.3);
+        return;
+      case "borealosuchus": // croc bellow, twice
+        tone(70, 55, 1.2, "sine", vol); tone(140, 112, 1.0, "triangle", vol * 0.55, 0.05);
+        tone(66, 52, 1.0, "sine", vol * 0.85, 1.45); tone(132, 106, 0.85, "triangle", vol * 0.45, 1.5);
+        return;
+      case "pachycephalosaurus": // sharp bark-chirp pair
+        tone(730, 470, 0.16, "square", vol * 0.4); tone(810, 520, 0.15, "square", vol * 0.36, 0.24);
+        return;
+      case "anzu": // clucking run into a trill
+        for (let i = 0; i < 4; i++) tone(900 - i * 60, 700 - i * 50, 0.1, "square", vol * 0.32, i * 0.16);
+        for (let i = 0; i < 4; i++) tone(1350 - i * 110, 1180 - i * 100, 0.12, "sine", vol * 0.4, 0.72 + i * 0.14);
+        return;
+      case "struthiomimus": // descending whistle trill
+        for (let i = 0; i < 6; i++) tone(1750 - i * 115, 1600 - i * 115, 0.13, "sine", vol * 0.5, i * 0.15);
+        return;
+      case "thescelosaurus": // rapid high chirps
+        for (let i = 0; i < 3; i++) tone(1520, 1120, 0.14, "sine", vol * 0.55, i * 0.2);
+        return;
+      case "leptoceratops": // soft double peep
+        tone(960, 720, 0.18, "sine", vol * 0.55); tone(1020, 760, 0.18, "sine", vol * 0.5, 0.3);
+        return;
+      case "dakotaraptor": // long hiss + bill clicks
+        noise("highpass", 3200, 1.1, vol * 0.65);
+        for (let i = 0; i < 3; i++) tone(520, 340, 0.07, "square", vol * 0.3, 0.25 + i * 0.28);
+        return;
+      case "acheroraptor": // short chirp-hiss
+        tone(1850, 1350, 0.16, "sine", vol * 0.5); noise("highpass", 3800, 0.45, vol * 0.4, 0.22);
+        return;
+      case "quetzalcoatlus": // dry croaking clatter
+        for (let i = 0; i < 4; i++) tone(345 - i * 28, 225 - i * 20, 0.14, "sawtooth", vol * 0.45, i * 0.2);
+        return;
+      case "basilemys": // soft low double grunt
+        tone(212, 172, 0.3, "triangle", vol * 0.6); tone(200, 164, 0.3, "triangle", vol * 0.5, 0.48);
+        return;
+      case "alphadon": // tiny squeaks
+        tone(2350, 1950, 0.1, "sine", vol * 0.45); tone(2450, 2050, 0.1, "sine", vol * 0.4, 0.2);
+        return;
+      case "avisaurus": // little song phrase, up then down
+        tone(1900, 2450, 0.16, "sine", vol * 0.5); tone(2450, 2050, 0.16, "sine", vol * 0.5, 0.2);
+        tone(2050, 1650, 0.22, "sine", vol * 0.45, 0.42);
+        return;
     }
+    // Fallback by call type for any future species.
+    if (type === "hiss") noise("highpass", 3000, 0.9, vol * 0.6);
+    else if (type === "honk") { tone(330, 255, 0.8, "sawtooth", vol * 0.4); tone(660, 510, 0.7, "sine", vol * 0.5); }
+    else if (type === "trill") for (let i = 0; i < 5; i++) tone(1600 - i * 110, 1450 - i * 110, 0.13, "sine", vol * 0.5, i * 0.16);
+    else if (type === "chirp") { tone(1400, 1050, 0.16, "sine", vol * 0.55); tone(1500, 1120, 0.16, "sine", vol * 0.5, 0.26); }
+    else { tone(140, 108, 0.5, "triangle", vol * 0.9); tone(280, 220, 0.4, "sine", vol * 0.4); }
   }
 }

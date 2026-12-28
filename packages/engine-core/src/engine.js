@@ -101,7 +101,7 @@ export class Engine {
     this.scene.add(this.moon);
 
     this.lampOn = false; this.caveDark = 0; this.inCave = false;
-    this._buildSky(); this._buildTerrain(); this._buildWater(); this._buildVegetation(); this._buildHabitats(); this._buildCave(); this._buildPlayer(); this._initInventory();
+    this._buildSky(); this._buildTerrain(); this._buildWater(); this._buildVegetation(); this._buildHabitats(); this._buildCave(); this._buildPlayer(); this._initInventory(); this._buildFauna();
     this._input(canvas);
     this.resize(); addEventListener("resize", () => this.resize());
 
@@ -589,7 +589,9 @@ export class Engine {
       const cv = document.createElement("canvas");
       cv.width = 320; cv.height = Math.round(320 * src.height / src.width);
       cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height);
-      const label = `${this.clock.phase} · Day ${this.clock.day} · ${this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z)}`;
+      let label = `${this.clock.phase} · Day ${this.clock.day} · ${this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z)}`;
+      if (this.herd && Math.hypot(this.herd.center.x - this.player.pos.x, this.herd.center.z - this.player.pos.z) < 90)
+        label += " · Triceratops family group";
       this.photos.unshift({ img: cv.toDataURL("image/jpeg", 0.72), label });
       this.photos = this.photos.slice(0, 12);
       this._verbMsg = "Photo saved to your journal — tap Journal to see it. " + label;
@@ -602,13 +604,184 @@ export class Engine {
     const p = this.player, hv = this.camYaw + Math.PI;
     const fx = Math.sin(hv), fz = Math.cos(hv);
     let best = null;
-    const places = [...(this.world.pointsOfInterest || []), ...(this.world.habitats || [])];
+    const places = [...(this.world.pointsOfInterest || []), ...(this.world.habitats || []),
+      ...(this.herd ? [{ name: "Triceratops family group", x: this.herd.center.x, z: this.herd.center.z }] : [])];
     for (const pl of places) {
       const dx = pl.x - p.pos.x, dz = pl.z - p.pos.z, d = Math.hypot(dx, dz);
       if (d < 25 || d > 900) continue;
       if ((dx * fx + dz * fz) / d > 0.92 && (!best || d < best.d)) best = { name: pl.name, d: Math.round(d) };
     }
     return best;
+  }
+
+
+  // --- Fauna (Phase 1): Triceratops family group ---
+  // Research-based where evidence exists, labelled inference where not
+  // (hell-creek/RESEARCH.md). Adults mostly solitary in the record; a
+  // small family group with young at center is our inference.
+  _buildFauna() {
+    const cfg = (this.world.fauna || [])[0];
+    this.herd = null;
+    if (!cfg) return;
+    const home = cfg.homeRange || { graze: [60, 180], drink: [190, 210], rest: [-40, 240], nest: [0, 300] };
+    const ages = cfg.herd || ["adult","adult","adult","adult","juvenile","juvenile","baby","baby","baby"];
+    const members = ages.map((age, i) => {
+      const model = this._triceratopsModel(age, i);
+      this.scene.add(model.group);
+      const ring = age === "adult" ? 13 : age === "juvenile" ? 7.5 : 3.6;
+      return { age, ...model, ring, slot: (i / ages.length) * Math.PI * 2,
+        pos: new THREE.Vector3(home.graze[0], 0, home.graze[1]), heading: i,
+        phase: i * 1.7, grazeT: 2 + i, headDown: 0, speed: 0 };
+    });
+    this.herd = { center: new THREE.Vector3(home.graze[0], 0, home.graze[1]),
+      home, members, alarm: 0, behavior: "graze", target: home.graze };
+  }
+  _triceratopsModel(age, seed) {
+    const scale = age === "adult" ? 1 : age === "juvenile" ? 0.55 : 0.28;
+    const g = new THREE.Group();
+    const M = (c, r = 0.95) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
+    const hide = M(age === "baby" ? 0x8a7a5c : 0x77694f), hideDk = M(0x5f5340),
+      belly = M(0x9a8a6c), hornMat = M(0xd8cdb4, 0.6), frillMat = M(0x86754f);
+    const add = (parent, geo, mat, x, y, z, sx=1, sy=1, sz=1) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m;
+    };
+    // Body: barrel torso, shoulder hump, hips. Front is local -Z.
+    const body = new THREE.Group(); body.position.y = 1.72; g.add(body);
+    add(body, new THREE.SphereGeometry(1.55, 14, 11), hide, 0, 0, 0.25, 0.92, 0.88, 1.55);
+    add(body, new THREE.SphereGeometry(1.25, 12, 10), hide, 0, 0.22, -1.15, 0.95, 0.9, 1.0); // shoulders
+    add(body, new THREE.SphereGeometry(1.3, 12, 10), belly, 0, -0.55, 0.3, 0.85, 0.7, 1.4);
+    // Tail: tapering segments, sways.
+    const tail = new THREE.Group(); tail.position.set(0, 0.25, 2.35); body.add(tail);
+    let tp = tail;
+    for (let i = 0; i < 3; i++) {
+      const seg = new THREE.Group(); seg.position.z = i ? 0.85 : 0; tp.add(seg);
+      const m = add(seg, new THREE.CylinderGeometry(0.42 - i * 0.13, 0.30 - i * 0.11, 0.95, 9), hideDk, 0, -0.08 * i, 0.45);
+      m.rotation.x = Math.PI / 2.15; tp = seg;
+    }
+    // Pillar legs, upright under body (trackway evidence), hoof toes.
+    const legs = [];
+    for (const [lx, lz] of [[-0.78, -1.35], [0.78, -1.35], [-0.85, 1.45], [0.85, 1.45]]) {
+      const hip = new THREE.Group(); hip.position.set(lx, 1.55, lz); g.add(hip);
+      add(hip, new THREE.CylinderGeometry(0.34, 0.26, 1.05, 9), hide, 0, -0.5, 0);
+      const knee = new THREE.Group(); knee.position.y = -1.0; hip.add(knee);
+      add(knee, new THREE.CylinderGeometry(0.24, 0.20, 0.62, 9), hideDk, 0, -0.28, 0);
+      add(knee, new THREE.CylinderGeometry(0.27, 0.30, 0.18, 9), hideDk, 0, -0.58, -0.03);
+      for (let t = -1; t <= 1; t++)
+        add(knee, new THREE.BoxGeometry(0.13, 0.10, 0.20), hornMat, t * 0.16, -0.64, -0.22);
+      legs.push({ hip, knee });
+    }
+    // Head: skull, beak, solid frill with epoccipitals, horns by age.
+    const neck = new THREE.Group(); neck.position.set(0, 1.95, -2.15); g.add(neck);
+    const head = new THREE.Group(); neck.add(head);
+    add(head, new THREE.SphereGeometry(0.62, 12, 10), hide, 0, 0, -0.25, 0.82, 0.9, 1.25);
+    const beak = add(head, new THREE.ConeGeometry(0.30, 0.72, 8), hornMat, 0, -0.28, -1.05);
+    beak.rotation.x = -Math.PI / 1.85;
+    add(head, new THREE.BoxGeometry(0.52, 0.30, 0.7), hideDk, 0, -0.48, -0.55); // jaw
+    for (const sx of [-1, 1]) {
+      add(head, new THREE.SphereGeometry(0.075, 8, 6), M(0x1c1712, 0.4), sx * 0.42, 0.18, -0.62); // eye
+      add(head, new THREE.ConeGeometry(0.13, 0.34, 7), hideDk, sx * 0.55, -0.22, -0.28).rotation.z = sx * 1.9; // cheek horn
+    }
+    const frillScale = age === "adult" ? 1 : age === "juvenile" ? 0.78 : 0.6;
+    const frill = new THREE.Group(); frill.position.set(0, 0.42, 0.42); frill.rotation.x = -0.32; head.add(frill);
+    add(frill, new THREE.CylinderGeometry(1.18 * frillScale, 1.28 * frillScale, 0.14, 18), frillMat, 0, 0, 0, 1, 1, 1)
+      .rotation.x = Math.PI / 2;
+    for (let i = 0; i < 11; i++) { // epoccipitals: spiky young, blunt adult
+      const a = (i / 10 - 0.5) * Math.PI * 1.25;
+      const spike = age !== "adult";
+      const e = add(frill, new THREE.ConeGeometry(spike ? 0.09 : 0.13, spike ? 0.30 : 0.16, 6), hideDk,
+        Math.sin(a) * 1.22 * frillScale, Math.cos(a) * 1.22 * frillScale, 0);
+      e.rotation.z = -a;
+    }
+    const nose = add(head, new THREE.ConeGeometry(0.13, age === "baby" ? 0.22 : 0.5, 8), hornMat, 0, 0.28, -0.92);
+    nose.rotation.x = -0.5;
+    for (const sx of [-1, 1]) { // brow horns: forward adult, backward juvenile, stub baby
+      const len = age === "adult" ? 1.05 : age === "juvenile" ? 0.55 : 0.2;
+      const horn = add(head, new THREE.ConeGeometry(0.11, len, 8), hornMat, sx * 0.34, 0.52, -0.55);
+      horn.rotation.x = age === "adult" ? -1.15 : age === "juvenile" ? 0.75 : -0.4;
+      horn.rotation.z = sx * -0.12;
+    }
+    g.scale.setScalar(scale);
+    return { group: g, body, neck, head, tail, legs, scale };
+  }
+  _updateFauna(dt) {
+    const herd = this.herd; if (!herd) return;
+    const phase = this.clock.phase;
+    const plan = { dawn: ["graze","graze"], morning: ["graze","graze"], noon: ["drink","drink"],
+      afternoon: ["graze","nest"], dusk: ["move-to","rest"], night: ["rest","rest"] }[phase] || ["graze","graze"];
+    herd.behavior = plan[0];
+    const target = herd.home[plan[1]] || herd.home.graze;
+    const p = this.player;
+    const playerDist = Math.hypot(p.pos.x - herd.center.x, p.pos.z - herd.center.z);
+    const threat = playerDist < 20 || (playerDist < 34 && Math.abs(p.speed) > 6);
+    herd.alarm = THREE.MathUtils.clamp(herd.alarm + (threat ? dt * 1.8 : -dt * 0.3), 0, 1);
+    // Group center ambles toward the rhythm place; rests at night.
+    const dx = target[0] - herd.center.x, dz = target[1] - herd.center.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 6 && herd.alarm < 0.4) {
+      const sp = Math.min(1.25, dist * 0.05) * dt;
+      herd.center.x += dx / dist * sp; herd.center.z += dz / dist * sp;
+    }
+    const t = performance.now() / 1000;
+    for (const m of herd.members) {
+      // Slot around center: adults outer ring, young protected center.
+      // Alarm: adults face outward toward the player, ring tightens.
+      let slotAngle = m.slot + Math.sin(t * 0.05 + m.phase) * 0.35;
+      let ringR = m.ring * (herd.alarm > 0.4 && m.age === "adult" ? 0.82 : 1);
+      let tx = herd.center.x + Math.sin(slotAngle) * ringR;
+      let tz = herd.center.z + Math.cos(slotAngle) * ringR;
+      if (herd.behavior === "graze" && herd.alarm < 0.4) { // slow individual wander
+        tx += Math.sin(t * 0.11 + m.phase * 3) * 3.2;
+        tz += Math.cos(t * 0.09 + m.phase * 2) * 3.2;
+      }
+      const mx = tx - m.pos.x, mz = tz - m.pos.z, md = Math.hypot(mx, mz);
+      const maxSp = (m.age === "adult" ? 1.5 : 1.9) * (herd.alarm > 0.4 ? 1.5 : 1);
+      const sp = md > 0.4 ? Math.min(maxSp, md * 0.55) : 0;
+      if (md > 0.4) {
+        m.pos.x += mx / md * sp * dt; m.pos.z += mz / md * sp * dt;
+        const desired = Math.atan2(-mx, -mz); // model front is -Z
+        m.heading = angleLerp(m.heading, desired, Math.min(1, dt * 1.6));
+      }
+      m.speed = lerp(m.speed, sp, Math.min(1, dt * 3));
+      // Alarm facing: adults turn horns toward the player.
+      if (herd.alarm > 0.4 && m.age === "adult") {
+        const face = Math.atan2(-(p.pos.x - m.pos.x), -(p.pos.z - m.pos.z));
+        m.heading = angleLerp(m.heading, face, Math.min(1, dt * 2.2));
+      }
+      const gy = this.heightfield.heightAt(m.pos.x, m.pos.z);
+      m.group.position.set(m.pos.x, gy, m.pos.z);
+      m.group.rotation.y = m.heading;
+      // Animation: diagonal-pair leg swing, graze head-down, tail sway.
+      m.phase += dt * (1.1 + m.speed * 1.15);
+      const amp = Math.min(0.42, m.speed * 0.30);
+      m.legs.forEach((leg, li) => {
+        const ph = m.phase + (li === 0 || li === 3 ? 0 : Math.PI);
+        leg.hip.rotation.x = Math.sin(ph) * amp;
+        leg.knee.rotation.x = Math.max(0, -Math.cos(ph)) * amp * 0.7;
+      });
+      m.grazeT -= dt;
+      if (m.grazeT < 0) m.grazeT = 3 + (Math.sin(m.phase * 7.3) * 0.5 + 0.5) * 5;
+      const wantDown = (herd.behavior === "graze" || herd.behavior === "drink") &&
+        herd.alarm < 0.4 && m.speed < 0.35 && m.grazeT > 1.2 ? 1 : 0;
+      m.headDown = lerp(m.headDown, wantDown, Math.min(1, dt * 1.8));
+      m.neck.rotation.x = m.headDown * 0.62 - herd.alarm * 0.12;
+      m.head.rotation.y = Math.sin(t * 0.4 + m.phase) * 0.14 * (1 - m.headDown);
+      m.tail.rotation.y = Math.sin(t * 1.3 + m.phase * 2) * 0.28;
+      m.body.position.y = 1.72 + Math.sin(t * 1.1 + m.phase) * 0.02; // breathing
+      // Collision: solid animal, slide player around; too close = shove.
+      const pd = Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z);
+      const rr = 2.7 * m.scale + 0.55;
+      if (pd < rr && pd > 0.01) {
+        p.pos.x = m.pos.x + (p.pos.x - m.pos.x) / pd * rr;
+        p.pos.z = m.pos.z + (p.pos.z - m.pos.z) / pd * rr;
+        if (m.age === "adult" && herd.alarm > 0.6 && this._shoveT !== Math.floor(t / 4)) {
+          this._shoveT = Math.floor(t / 4);
+          this._verbMsg = "An adult swings its frill and shoves you back — give them room";
+          this._verbMsgT = 3.5;
+        }
+      }
+    }
+    herd.playerDist = playerDist;
   }
 
   _buildCave() {
@@ -1076,7 +1249,14 @@ export class Engine {
     const it = this._interactable;
     if (!it) return;
     this._interacted = it.id;
-    if (it.id === "fossil") this._verbMsg = "Sketched in the journal: ribcage, seven ribs, no skull in reach of the light";
+    if (it.id === "triceratops") {
+      const entry = `Day ${this.clock.day} (${this.clock.phase}) — Triceratops family group: ` +
+        `adults ring the young, heads down cropping low plants, tails swaying. ` +
+        `Brow horns forward on adults, backward on juveniles. Sketched from a respectful distance.`;
+      this.notes = (this.notes ? this.notes + "\n\n" : "") + entry;
+      this._verbMsg = "Sketched in your journal: Triceratops family group — tap Journal to read it";
+    }
+    else if (it.id === "fossil") this._verbMsg = "Sketched in the journal: ribcage, seven ribs, no skull in reach of the light";
     else if (it.id === "nesting") this._verbMsg = "Egg mounds, still warm from the sun. You back away quietly";
     else if (it.id === "cave") { this.toggleLamp(); this._verbMsg = this.lampOn ? "Lamp lit. The dark steps back" : "Lamp out. The dark returns"; }
     this._verbMsgT = 4;
@@ -1291,6 +1471,12 @@ export class Engine {
     if (this.hud?.showVerb) {
       let verb = ""; this._interactable = null;
       if (this._verbMsgT > 0) { this._verbMsgT -= dt; verb = this._verbMsg || ""; }
+      else if (this.herd && Math.hypot(this.herd.center.x - p.pos.x, this.herd.center.z - p.pos.z) < 42) {
+        verb = this.herd.alarm > 0.5
+          ? "The adults have turned to face you, horns forward — back away slowly"
+          : "Tap Use (or press E) to sketch the Triceratops family group";
+        this._interactable = { id: "triceratops" };
+      }
       else if (this.fossilPos && Math.hypot(p.pos.x - this.fossilPos.x, p.pos.z - this.fossilPos.z) < 7) {
         verb = "Tap Use (or press E) to sketch the fossil bed — a great ribcage in cave earth";
         this._interactable = { id: "fossil" };
@@ -1368,6 +1554,7 @@ export class Engine {
       const dt = THREE.MathUtils.clamp((now - this._last) / 1000, 0, 0.05); this._last = now;
       this.clock.update(dt);
       this._updatePlayer(dt);
+      this._updateFauna(dt);
       this._updateSky();
       this.waterMat.uniforms.t.value += dt;
       this._saveTimer += dt;
@@ -1388,7 +1575,7 @@ export class Engine {
         heading: +this.player.heading.toFixed(3), speed: +this.player.speed.toFixed(2),
         water: this.player.water, waterDepth: +(this.player.waterDepth || 0).toFixed(2), grade: +(this.player.grade || 0).toFixed(2), blocked: !!this.player.blocked },
       camYaw: +this.camYaw.toFixed(3), lamp: !!this.lampOn,
-      inCave: !!this.inCave, equipped: this.equipped, binoculars: !!this.binoculars, cameraView: !!this.cameraView, crouch: !!this.player.crouch, runToggle: !!this.player.runToggle, customizing: !!this.customizing, appearance: this.appearance, photos: (this.photos || []).length, grounded: !!this.player.grounded, jumpY: +(this.player.jumpY || 0).toFixed(2), caveDark: +(this.caveDark || 0).toFixed(2),
+      inCave: !!this.inCave, equipped: this.equipped, binoculars: !!this.binoculars, cameraView: !!this.cameraView, crouch: !!this.player.crouch, runToggle: !!this.player.runToggle, customizing: !!this.customizing, herd: this.herd ? { behavior: this.herd.behavior, alarm: +this.herd.alarm.toFixed(2), members: this.herd.members.length, center: { x: Math.round(this.herd.center.x), z: Math.round(this.herd.center.z) }, playerDist: Math.round(this.herd.playerDist || 0) } : null, appearance: this.appearance, photos: (this.photos || []).length, grounded: !!this.player.grounded, jumpY: +(this.player.jumpY || 0).toFixed(2), caveDark: +(this.caveDark || 0).toFixed(2),
       biome: this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z), vegetation: this.vegCounts };
   }
 }

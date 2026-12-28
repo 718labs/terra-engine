@@ -80,3 +80,47 @@ test("slope: climb slower, steep blocked, bluff grade climbable", () => {
   assert.ok(slopeSpeedScale(0.5) > 0.5 && slopeSpeedScale(0.5) < 1);
   assert.equal(slopeSpeedScale(1.4), 0);
 });
+
+// World build-out (Dec 28 2026): creeks/lakes, clustered biomes, cave.
+test("water network: creeks wade/swim, lake swim-deep, shores climbable", () => {
+  const hf = new Heightfield(world);
+  for (const creek of world.creeks) {
+    const [x, z] = creek.points[2];
+    assert.ok(hf.heightAt(x, z) < hf.waterLevel, `${creek.id} center wet (${hf.heightAt(x, z)})`);
+  }
+  const lake = world.lakes[0];
+  assert.ok(hf.waterLevel - hf.heightAt(lake.x, lake.z) > 1.05, "lake center swim depth");
+  const pond = world.lakes[1];
+  assert.ok(hf.heightAt(pond.x, pond.z) < hf.waterLevel, "pond wet");
+  // Shore grade from water edge outward stays walkable (no cliff ring).
+  let prev = hf.heightAt(lake.x, lake.z + 90);
+  for (let d = 100; d <= 170; d += 10) {
+    const h = hf.heightAt(lake.x, lake.z + d);
+    assert.ok((h - prev) / 10 < 0.6, `shore grade at ${d}m (${((h - prev) / 10).toFixed(2)})`);
+    prev = h;
+  }
+});
+test("biomes cluster: forest stands, open land, riparian corridors", () => {
+  const hf = new Heightfield(world);
+  const counts = {};
+  for (let x = -950; x < 950; x += 25) for (let z = -950; z < 950; z += 25) {
+    const b = hf.biomeAt(x, z); counts[b] = (counts[b] || 0) + 1;
+  }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  assert.ok(counts.forest / total > 0.12 && counts.forest / total < 0.4, `forest share ${counts.forest / total}`);
+  assert.ok(counts.floodplain / total > 0.15, "open grazing floodplain share");
+  assert.ok(counts.swamp > 30, "swamp lowlands exist");
+  assert.ok(counts.riparian > 100, "riparian corridors exist");
+  // Density field actually varies (stands vs clearings), not uniform.
+  let lo = 1, hi = 0;
+  for (let x = -800; x < 800; x += 40) for (let z = -800; z < 800; z += 40) {
+    const d = hf.forestDensityAt(x, z); lo = Math.min(lo, d); hi = Math.max(hi, d);
+  }
+  assert.ok(hi - lo > 0.55, `density range ${lo.toFixed(2)}..${hi.toFixed(2)}`);
+});
+test("cave floor flat, entrance approach level", () => {
+  const hf = new Heightfield(world), cave = world.cave;
+  assert.ok(Math.abs(hf.heightAt(cave.x, cave.z) - cave.floorY) < 0.05);
+  assert.ok(Math.abs(hf.heightAt(cave.x, cave.entranceZ) - cave.floorY) < 0.05);
+  assert.ok(hf.heightAt(cave.x, cave.entranceZ + 30) < cave.floorY + 2.5, "approach not a cliff");
+});

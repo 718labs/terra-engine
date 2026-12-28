@@ -6,8 +6,9 @@ import { Heightfield, hash2, fbm, riverCenterX } from "./terrain.js";
 import { tankStep, angleLerp, waterMode, waterSpeedScale, slopeSpeedScale } from "./controls.js";
 
 const BIOME_COLORS = {
-  river: [0.45, 0.42, 0.30], floodplain: [0.30, 0.48, 0.20], forest: [0.20, 0.38, 0.20],
-  "fern-prairie": [0.48, 0.58, 0.26], badlands: [0.62, 0.50, 0.38],
+  river: [0.45, 0.42, 0.30], floodplain: [0.30, 0.48, 0.20], forest: [0.17, 0.34, 0.17],
+  woodland: [0.28, 0.45, 0.20], riparian: [0.26, 0.46, 0.22], swamp: [0.22, 0.36, 0.20],
+  badlands: [0.62, 0.50, 0.38],
 };
 const lerp = (a, b, t) => a + (b - a) * t;
 function mixColor(c1, c2, t) { return new THREE.Color(lerp(c1.r,c2.r,t), lerp(c1.g,c2.g,t), lerp(c1.b,c2.b,t)); }
@@ -61,7 +62,8 @@ export class Engine {
     this.moon = new THREE.DirectionalLight(0x8fb4ff, 0);
     this.scene.add(this.moon);
 
-    this._buildSky(); this._buildTerrain(); this._buildWater(); this._buildVegetation(); this._buildPlayer();
+    this.lampOn = false; this.caveDark = 0; this.inCave = false;
+    this._buildSky(); this._buildTerrain(); this._buildWater(); this._buildVegetation(); this._buildHabitats(); this._buildCave(); this._buildPlayer(); this._initInventory();
     this._input(canvas);
     this.resize(); addEventListener("resize", () => this.resize());
 
@@ -70,6 +72,10 @@ export class Engine {
     this.player.pos.set(this.spawn.x, 0, this.spawn.z);
     this.player.heading = THREE.MathUtils.degToRad(this.spawn.heading || 0);
     this.camYaw = this.player.heading + Math.PI; this.camPitch = 0.30; this.pitchOffset = 0; this.lookTimer = 0; this.camDist = 10;
+    if (params.at) { const [ax, az, ah] = String(params.at).split(",").map(Number);
+      if (Number.isFinite(ax) && Number.isFinite(az)) { this.player.pos.set(ax, 0, az);
+        if (Number.isFinite(ah)) { this.player.heading = ah; this.camYaw = ah + Math.PI; } } }
+    if (params.lamp) this.setLamp(true);
     if (params.reset && saveSystem) saveSystem.clear();
     const saved = (!params.reset && params.time == null && saveSystem) ? saveSystem.load() : null;
     if (saved?.core) {
@@ -77,8 +83,13 @@ export class Engine {
       if (c.pos) this.player.pos.set(c.pos.x, 0, c.pos.z);
       if (c.heading != null) { this.player.heading = c.heading; this.camYaw = c.heading + Math.PI; }
       this.clock.restore(c.clock);
+      if (c.lamp && !params.lamp) this.setLamp(true);
+      if (c.notes) this.notes = c.notes;
+      if (Array.isArray(c.photos)) this.photos = c.photos;
+      if (c.equipped) this.equip(c.equipped);
     }
     this._snapPlayerToGround();
+    this.caveDark = this.caveDarkAt(this.player.pos.x, this.player.pos.z); // no daylight fade-in if spawning inside
     { // snap camera behind player on first frame (no long lerp from origin)
       const d = this.camDist || 11;
       this.camera.position.set(
@@ -101,7 +112,8 @@ export class Engine {
     if (!this.saveSystem) return;
     const ok = this.saveSystem.save({ core: {
       pos: { x: +this.player.pos.x.toFixed(1), z: +this.player.pos.z.toFixed(1) },
-      heading: +this.player.heading.toFixed(3), clock: this.clock.serialize(),
+      heading: +this.player.heading.toFixed(3), clock: this.clock.serialize(), lamp: !!this.lampOn,
+      equipped: this.equipped, notes: this.notes || "", photos: this.photos || [],
     }, plugins: {} });
     if (ok && this.hud) this.hud.flashSaved();
   }
@@ -141,7 +153,7 @@ export class Engine {
   }
 
   _buildTerrain() {
-    const size = this.heightfield.size, chunks = 8, chunk = size / chunks, seg = 26;
+    const size = this.heightfield.size, chunks = 4, chunk = size / chunks, seg = 56; // 8 m verts, 16 draw calls
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true });
     const group = new THREE.Group();
     for (let cx = 0; cx < chunks; cx++) for (let cz = 0; cz < chunks; cz++) {
@@ -154,9 +166,13 @@ export class Engine {
         const h = this.heightfield.heightAt(x, z);
         p.setY(i, h);
         const biome = this.heightfield.biomeAt(x, z, h);
-        let [r, g, b] = BIOME_COLORS[biome];
-        const v = 0.88 + fbm(x * 0.02, z * 0.02, 55) * 0.28;
-        if (h < this.heightfield.waterLevel + 0.9) { r = 0.52; g = 0.46; b = 0.33; } // muddy banks
+        let [r, g, b] = BIOME_COLORS[biome] || BIOME_COLORS.floodplain;
+        let v = 0.88 + fbm(x * 0.02, z * 0.02, 55) * 0.28;
+        if (biome === "forest") v *= 0.82; // shaded forest floor / leaf litter
+        if (h < this.heightfield.waterLevel + 0.9) { r = 0.55; g = 0.48; b = 0.34; } // muddy/sandy banks
+        if (biome === "swamp") { r = 0.30; g = 0.38; b = 0.22; } // dark wet swamp soil
+        const cv = this.world.cave;
+        if (cv && Math.hypot(x - cv.x, z - cv.z) < (cv.floorRadius ?? 58)) { r = 0.34; g = 0.29; b = 0.22; } // cave earth
         colors.set([r * v, g * v, b * v], i * 3);
       }
       geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
@@ -185,79 +201,145 @@ export class Engine {
   }
 
   _buildVegetation() {
+    // Clustered placement (Dec 28 build-out): density fields, not uniform
+    // scatter — dense forest stands with understory, open meadow/prairie,
+    // riparian corridors along every water body, sparse badlands.
+    // accept() may return a probability 0..1.
     const hf = this.heightfield, dummy = new THREE.Object3D(), col = new THREE.Color();
+    const cave = this.world.cave;
+    const inCaveDisc = (x, z) => cave && Math.hypot(x - cave.x, z - cave.z) < (cave.floorRadius ?? 58) + 4;
     const place = (count, accept) => {
-      const out = []; let guard = count * 30;
+      const out = []; let guard = count * 60;
       while (out.length < count && guard-- > 0) {
         const x = (hash2(guard, 11) - 0.5) * hf.size * 0.94;
         const z = (hash2(guard, 23) - 0.5) * hf.size * 0.94;
+        if (inCaveDisc(x, z)) continue;
         const h = hf.heightAt(x, z), biome = hf.biomeAt(x, z, h);
-        if (accept(biome, h, x, z)) out.push({ x, z, h, s: 0.6 + hash2(guard, 37) * 1.1, sy: 0.75 + hash2(guard, 43) * 0.9, r: hash2(guard, 41) * Math.PI * 2, tilt: (hash2(guard, 47) - 0.5) * 0.14 });
+        const a = accept(biome, h, x, z);
+        if (a === true || (typeof a === "number" && a > 0 && hash2(guard, 99) < a))
+          out.push({ x, z, h, s: 0.6 + hash2(guard, 37) * 1.1, sy: 0.75 + hash2(guard, 43) * 0.9, r: hash2(guard, 41) * Math.PI * 2, tilt: (hash2(guard, 47) - 0.5) * 0.14 });
       }
       return out;
     };
-    const inst = (geo, mat, spots, yFn, colorFn) => {
+    const inst = (geo, mat, spots, yFn, colorFn, shadow = true) => {
       const m = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
       spots.forEach((s, i) => {
         dummy.position.set(s.x, yFn(s), s.z); dummy.rotation.set(s.tilt || 0, s.r, (s.tilt || 0) * 0.7);
         dummy.scale.set(s.s, s.s * (s.sy || 1), s.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
         if (colorFn) m.setColorAt(i, colorFn(s, col));
       });
-      m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true;
+      m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true;
       this.scene.add(m); return m;
     };
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 1, flatShading: true });
     const leafMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
-    // Broadleaf (magnolia-analog) trees: forest + floodplain edges
-    const broad = place(420, (b, h) => (b === "forest" || b === "floodplain") && h > hf.waterLevel + 1);
+    const fd = (x, z) => hf.forestDensityAt(x, z);
+    const dry = h => h > hf.waterLevel + 0.9;
+
+    // Broadleaf canopy trees: probability tracks the forest-density field,
+    // so stands are dense, edges thin out, meadow stays open (sightlines).
+    const broad = place(1850, (b, h, x, z) => dry(h) && b !== "badlands" &&
+      Math.pow(Math.max(0, fd(x, z) - 0.34) / 0.66, 1.6) * 1.15);
     inst(new THREE.CylinderGeometry(0.28, 0.5, 4.6, 6), trunkMat, broad, s => s.h + 2.3 * s.s);
     inst(new THREE.IcosahedronGeometry(2.9, 0), leafMat, broad, s => s.h + 6.4 * s.s,
-      (s, c) => c.setHSL(0.23 + hash2(s.x, s.z) * 0.13, 0.42 + hash2(s.z, s.x) * 0.25, 0.20 + hash2(s.z, s.x) * 0.20));
-    // Conifers: forest bench + badlands edge
-    const con = place(340, (b, h) => (b === "forest" || b === "badlands") && h > hf.waterLevel + 1);
+      (s, c) => c.setHSL(0.23 + hash2(s.x, s.z) * 0.13, 0.45 + hash2(s.z, s.x) * 0.25, 0.16 + hash2(s.z, s.x) * 0.15));
+    // Conifers: forest bench + a sparse badlands fringe, own cluster field.
+    const con = place(920, (b, h, x, z) => dry(h) &&
+      (b === "badlands" ? 0.10 : Math.pow(Math.max(0, fd(x, z) - 0.42) / 0.58, 1.8) *
+        (0.35 + fbm(x * 0.002, z * 0.002, 77) * 0.9)));
     inst(new THREE.CylinderGeometry(0.22, 0.4, 3.4, 6), trunkMat, con, s => s.h + 1.7 * s.s);
-    inst(new THREE.ConeGeometry(2.0, 7.5, 7), leafMat, con, s => s.h + 6.6 * s.s,
-      (s, c) => c.setHSL(0.32 + hash2(s.x, s.z) * 0.09, 0.38 + hash2(s.z, s.x) * 0.22, 0.16 + hash2(s.x, s.z) * 0.16));
-    // Ferns / cycads: everywhere green
-    const ferns = place(2600, (b, h) => b !== "badlands" && b !== "river" && h > hf.waterLevel + 0.5);
-    const fernGeo = new THREE.ConeGeometry(1.55, 0.55, 9); fernGeo.scale(1, 1, 0.72);
+    // Metasequoia (dawn redwood): tall, feathery, layered cone tiers.
+    inst(new THREE.ConeGeometry(2.1, 7.5, 7), leafMat, con, s => s.h + 6.6 * s.s,
+      (s, c) => c.setHSL(0.30 + hash2(s.x, s.z) * 0.09, 0.4 + hash2(s.z, s.x) * 0.2, 0.18 + hash2(s.x, s.z) * 0.15));
+    inst(new THREE.ConeGeometry(1.25, 4.6, 7), leafMat, con, s => s.h + 10.2 * s.s,
+      (s, c) => c.setHSL(0.31 + hash2(s.z, s.x) * 0.08, 0.42, 0.22 + hash2(s.x, s.z) * 0.13));
+    // Araucaria: straight trunk, umbrella crown — upland/badlands fringe.
+    const arau = place(110, (b, h, x, z) => dry(h) && (b === "badlands" ? 0.5 :
+      fd(x, z) > 0.5 && fbm(x * 0.0022, z * 0.0022, 113) > 0.6 ? 0.7 : false));
+    inst(new THREE.CylinderGeometry(0.2, 0.38, 8.5, 6), trunkMat, arau, s => s.h + 4.2 * s.s);
+    const arauTop = new THREE.CylinderGeometry(0.25, 3.0, 1.1, 9);
+    inst(arauTop, leafMat, arau, s => s.h + 8.9 * s.s,
+      (s, c) => c.setHSL(0.35 + hash2(s.x, s.z) * 0.05, 0.45, 0.24 + hash2(s.z, s.x) * 0.1));
+    // Willow-like riparian trees: leaning trunks, wide droopy crowns,
+    // only near water (river, creeks, lake shores).
+    const willows = place(420, (b, h, x, z) => {
+      if (h < hf.waterLevel + 0.35 || h > hf.waterLevel + 7) return false;
+      const wd = hf.waterDistAt(x, z);
+      return wd < 34 ? Math.max(0, 1 - wd / 34) * 0.95 : false;
+    });
+    willows.forEach(s => { s.tilt = 0.10 + hash2(s.x, s.z) * 0.22; });
+    inst(new THREE.CylinderGeometry(0.24, 0.46, 4.2, 6), trunkMat, willows, s => s.h + 2.0 * s.s);
+    const willowCrown = new THREE.IcosahedronGeometry(3.1, 0); willowCrown.scale(1.25, 0.58, 1.25);
+    inst(willowCrown, leafMat, willows, s => s.h + 4.9 * s.s,
+      (s, c) => c.setHSL(0.26 + hash2(s.x, s.z) * 0.07, 0.48, 0.28 + hash2(s.z, s.x) * 0.14));
+    // Ferns: forest understory + riparian, thinning into open land.
+    const ferns = place(4600, (b, h, x, z) => h > hf.waterLevel + 0.5 && b !== "badlands" &&
+      (0.18 + fd(x, z) * 0.95 + (b === "riparian" ? 0.35 : 0)));
+    const fernGeo = new THREE.ConeGeometry(1.55, 0.72, 7); fernGeo.scale(1, 1, 0.72);
     inst(fernGeo, leafMat, ferns, s => s.h + 0.30 * s.s,
-      (s, c) => c.setHSL(0.27 + hash2(s.x, s.z) * 0.10, 0.55, 0.30 + hash2(s.z, s.x) * 0.18));
-    const fernTop = new THREE.ConeGeometry(0.95, 0.7, 8);
-    inst(fernTop, leafMat, ferns, s => s.h + 0.62 * s.s,
-      (s, c) => c.setHSL(0.30 + hash2(s.z, s.x) * 0.08, 0.6, 0.36 + hash2(s.x, s.z) * 0.14));
-    // Cycads: short trunk + umbrella frond crown (palm-like)
-    const cycads = place(260, (b, h) => (b === "fern-prairie" || b === "floodplain") && h > hf.waterLevel + 0.8);
+      (s, c) => c.setHSL(0.27 + hash2(s.x, s.z) * 0.10, 0.55, 0.20 + hash2(s.z, s.x) * 0.13), false);
+    // Fern/shrub groundcover on the open floodplain. NO grass: Hell Creek
+    // is pre-grassland (Smithsonian); open ground was fern + low angiosperm
+    // shrub, and Johnson found no evidence of fern prairies either — so
+    // open areas stay modest clearings inside a mostly forested plain.
+    const grass = place(4600, (b, h, x, z) => h > hf.waterLevel + 0.6 &&
+      (b === "floodplain" ? 0.95 : b === "woodland" ? 0.5 : b === "riparian" || b === "swamp" ? 0.45 : 0.06));
+    const grassGeo = new THREE.ConeGeometry(0.62, 0.8, 5); grassGeo.scale(1.15, 1, 0.8);
+    inst(grassGeo, leafMat, grass, s => s.h + 0.34 * s.s,
+      (s, c) => c.setHSL(0.24 + hash2(s.x, s.z) * 0.10, 0.52, 0.23 + hash2(s.z, s.x) * 0.13), false);
+    // Cycads: open prairie/floodplain accents.
+    const cycads = place(240, (b, h) => (b === "floodplain" || b === "woodland" || b === "riparian") && h > hf.waterLevel + 0.8);
     inst(new THREE.CylinderGeometry(0.22, 0.34, 1.6, 7), trunkMat, cycads, s => s.h + 0.8 * s.s);
     inst(new THREE.CylinderGeometry(0.18, 2.15, 0.75, 9), leafMat, cycads, s => s.h + 1.85 * s.s,
       (s, c) => c.setHSL(0.34 + hash2(s.x, s.z) * 0.05, 0.5, 0.26 + hash2(s.z, s.x) * 0.12));
-    // Bushes: squashed blobs
-    const bushes = place(520, (b, h) => b !== "river" && h > hf.waterLevel + 0.6);
+    // Bushes peak at the forest edge (intermediate density).
+    const bushes = place(620, (b, h, x, z) => h > hf.waterLevel + 0.6 && b !== "river" &&
+      Math.max(0.08, 1 - Math.abs(fd(x, z) - 0.5) * 2.4));
     const bushGeo = new THREE.IcosahedronGeometry(1.05, 0); bushGeo.scale(1.25, 0.62, 1);
     inst(bushGeo, leafMat, bushes, s => s.h + 0.55 * s.s,
       (s, c) => c.setHSL(0.24 + hash2(s.x, s.z) * 0.14, 0.45, 0.22 + hash2(s.z, s.x) * 0.16));
-    // Dead snags: bare tilted trunks, pale gray
+    // Fallen logs in the forest: horizontal trunks, mossy tops.
+    const logs = place(150, (b, h, x, z) => dry(h) && Math.pow(Math.max(0, fd(x, z) - 0.4) / 0.6, 1.5));
+    const logGeo = new THREE.CylinderGeometry(0.34, 0.42, 6.5, 7); logGeo.rotateZ(Math.PI / 2);
+    inst(logGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }),
+      logs, s => s.h + 0.36 * s.s,
+      (s, c) => c.setHSL(0.08, 0.32, 0.26 + hash2(s.x, s.z) * 0.14));
+    // Dead snags: bare tilted trunks, pale gray.
     const snags = place(90, (b, h) => h > hf.waterLevel + 1);
     snags.forEach(s => { s.tilt = 0.12 + hash2(s.x, s.z) * 0.3; });
     inst(new THREE.CylinderGeometry(0.07, 0.30, 5.2, 6),
       new THREE.MeshStandardMaterial({ color: 0x9a938a, roughness: 1, flatShading: true }),
       snags, s => s.h + 2.4 * s.s);
-    // Reeds along banks
-    const reeds = place(700, (b, h) => h > hf.waterLevel - 0.4 && h < hf.waterLevel + 1.4);
-    inst(new THREE.CylinderGeometry(0.05, 0.09, 2.4, 5),
-      new THREE.MeshStandardMaterial({ color: 0x7a8f4a, roughness: 1 }), reeds, s => s.h + 1.1 * s.s);
-    // Rocks, denser in badlands
-    const rocks = place(420, (b, h) => h > hf.waterLevel + 0.3);
+    // Horsetail stands along every bank (Equisetum: jointed green stems,
+    // classic Hell Creek water-edge plant) + taxodium "knees" in swamp.
+    const reeds = place(1100, (b, h, x, z) => h > hf.waterLevel - 0.4 && h < hf.waterLevel + 1.5 &&
+      hf.waterDistAt(x, z) < 26);
+    inst(new THREE.CylinderGeometry(0.045, 0.075, 2.1, 6),
+      new THREE.MeshStandardMaterial({ color: 0x4f7d3a, roughness: 1 }), reeds, s => s.h + 0.95 * s.s, null, false);
+    const knees = place(260, (b, h) => b === "swamp" && h > hf.waterLevel - 0.2);
+    inst(new THREE.ConeGeometry(0.34, 1.15, 7), trunkMat, knees, s => s.h + 0.5 * s.s);
+    // Rocks cluster in badlands and along creek banks; sparse in meadow.
+    const rocks = place(430, (b, h, x, z) => h > hf.waterLevel + 0.3 &&
+      (b === "badlands" ? 0.95 : hf.waterDistAt(x, z) < 24 ? 0.4 :
+       fbm(x * 0.003, z * 0.003, 91) > 0.62 ? 0.5 : 0.07));
     inst(new THREE.DodecahedronGeometry(1.1, 0),
       new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }),
       rocks, s => s.h + 0.3 * s.s,
       (s, c) => c.setHSL(0.07 + hash2(s.x, s.z) * 0.05, 0.12 + hash2(s.z, s.x) * 0.18, 0.34 + hash2(s.x, s.z) * 0.24));
-    this.vegCounts = { broadleaf: broad.length, conifer: con.length, ferns: ferns.length, cycads: cycads.length, bushes: bushes.length, snags: snags.length, reeds: reeds.length, rocks: rocks.length };
-    // Collision (Dec 28 playtest): spatial hash, circle colliders for
-    // trunks/boulders with slide-around; ferns/bushes soft pass-through.
+    this.vegCounts = { broadleaf: broad.length, conifer: con.length, willows: willows.length,
+      ferns: ferns.length, groundcover: grass.length, cycads: cycads.length, bushes: bushes.length,
+      logs: logs.length, snags: snags.length, horsetails: reeds.length, cypressKnees: knees.length, rocks: rocks.length };
+    // Collision: spatial hash, circle colliders for trunks/boulders/logs
+    // with slide-around; ferns/bushes/grass soft pass-through.
     this.colliders = [];
     const addCol = (spots, r) => spots.forEach(s => this.colliders.push({ x: s.x, z: s.z, r: r * s.s }));
-    addCol(broad, 0.62); addCol(con, 0.55); addCol(cycads, 0.48); addCol(snags, 0.42); addCol(rocks, 1.05);
+    addCol(broad, 0.62); addCol(con, 0.55); addCol(arau, 0.5); addCol(willows, 0.58); addCol(cycads, 0.48);
+    addCol(snags, 0.42); addCol(rocks, 1.05);
+    logs.forEach(s => { // two circles along the log's length
+      const dx = Math.cos(s.r) * 2.1 * s.s, dz = -Math.sin(s.r) * 2.1 * s.s;
+      this.colliders.push({ x: s.x + dx, z: s.z + dz, r: 0.55 * s.s });
+      this.colliders.push({ x: s.x - dx, z: s.z - dz, r: 0.55 * s.s });
+    });
     this.softSpots = [];
     ferns.forEach(s => this.softSpots.push({ x: s.x, z: s.z, r: 1.3 * s.s }));
     bushes.forEach(s => this.softSpots.push({ x: s.x, z: s.z, r: 1.1 * s.s }));
@@ -267,6 +349,264 @@ export class Engine {
         if (!m.has(key)) m.set(key, []); m.get(key).push(c); } return m; };
     this._colHash = hash(this.colliders); this._softHash = hash(this.softSpots);
   }
+
+  _buildHabitats() {
+    // Habitats with purpose (research steering, Dec 28): nesting levee,
+    // hiding thicket log jam, drinking shore. Props only — animal use
+    // arrives with Phase 1 entities reading world.habitats.
+    const hf = this.heightfield, g = new THREE.Group();
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xc2a878, roughness: 1, flatShading: true });
+    const eggMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: 0.85, flatShading: true });
+    for (const hab of this.world.habitats || []) {
+      const y = hf.heightAt(hab.x, hab.z);
+      if (hab.kind === "nesting") {
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(26, 22), sandMat);
+        disc.rotation.x = -Math.PI / 2; disc.position.set(hab.x, y + 0.12, hab.z);
+        disc.receiveShadow = true; g.add(disc);
+        for (let i = 0; i < 9; i++) {
+          const nx = hab.x + (hash2(i, 401) - 0.5) * 34, nz = hab.z + (hash2(i, 402) - 0.5) * 34;
+          const ny = hf.heightAt(nx, nz);
+          const mound = new THREE.Mesh(new THREE.SphereGeometry(2.1, 10, 7), sandMat);
+          mound.scale.y = 0.34; mound.position.set(nx, ny + 0.15, nz);
+          mound.castShadow = mound.receiveShadow = true; g.add(mound);
+          for (let e = 0; e < 4; e++) {
+            const egg = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 7), eggMat);
+            egg.scale.y = 1.25;
+            egg.position.set(nx + (hash2(i * 7 + e, 403) - 0.5) * 1.7, ny + 0.72, nz + (hash2(i * 7 + e, 404) - 0.5) * 1.7);
+            egg.castShadow = true; g.add(egg);
+          }
+        }
+      } else if (hab.kind === "thicket") {
+        // Log jam: jumbled fallen trunks inside dense fern/cycad understory.
+        const logMat = new THREE.MeshStandardMaterial({ color: 0x6e5136, roughness: 1, flatShading: true });
+        for (let i = 0; i < 14; i++) {
+          const lx = hab.x + (hash2(i, 411) - 0.5) * 30, lz = hab.z + (hash2(i, 412) - 0.5) * 30;
+          const log = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, 7.5, 7), logMat);
+          log.position.set(lx, hf.heightAt(lx, lz) + 0.4 + (i % 3) * 0.35, lz);
+          log.rotation.set(Math.PI / 2, 0, hash2(i, 413) * Math.PI);
+          log.castShadow = log.receiveShadow = true; g.add(log);
+          this.colliders?.push({ x: lx, z: lz, r: 1.1 });
+        }
+        if (this._colHash) { // refresh hash with log-jam colliders
+          const CELL = this._cell, m = new Map();
+          for (const c of this.colliders) { const key = Math.floor(c.x / CELL) + "," + Math.floor(c.z / CELL);
+            if (!m.has(key)) m.set(key, []); m.get(key).push(c); }
+          this._colHash = m;
+        }
+      } else if (hab.kind === "drinking") {
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(20, 20), sandMat);
+        disc.rotation.x = -Math.PI / 2; disc.position.set(hab.x, y + 0.1, hab.z);
+        disc.receiveShadow = true; g.add(disc);
+      }
+    }
+    this.scene.add(g);
+  }
+
+  // --- Inventory / explorer gear (engine-level, data-driven) ---
+  // Items come from world.items; games add gear as data. Unlimited carry
+  // for now (Akito ruling). Equipped item is visible on the character;
+  // hotbar 1-4 / tap selects, item key uses it.
+  _initInventory() {
+    this.items = this.world.items || [];
+    this.equipped = this.items[0]?.id || null;
+    this.notes = ""; this.photos = []; this.binoculars = false;
+    this.hud?.renderHotbar?.(this.items, this.equipped, id => this.equip(id, true));
+    this.hud?.renderInventory?.(this.items, this.equipped, id => this.equip(id, true));
+  }
+  equip(id, use = false) {
+    if (!this.items.some(i => i.id === id)) return;
+    this.equipped = id;
+    this.hud?.renderHotbar?.(this.items, this.equipped, x => this.equip(x, true));
+    this.hud?.renderInventory?.(this.items, this.equipped, x => this.equip(x, true));
+    if (this.gearMeshes) for (const [gid, mesh] of Object.entries(this.gearMeshes))
+      mesh.visible = gid === id || gid === "lamp"; // lamp always in hand
+    if (use) this.useItem(id);
+    this.save();
+  }
+  useItem(id = this.equipped) {
+    if (id === "lamp") this.toggleLamp();
+    else if (id === "binoculars") this.toggleBinoculars();
+    else if (id === "camera") this.capturePhoto();
+    else if (id === "journal") this.hud?.toggleJournal?.(this.notes, this.photos, n => { this.notes = n; this.save(); });
+  }
+  toggleBinoculars() {
+    this.binoculars = !this.binoculars;
+    this.camera.fov = this.binoculars ? 21 : 58;
+    this.camera.updateProjectionMatrix();
+    this.hud?.setBinoculars?.(this.binoculars);
+    if (this.gearMeshes?.binoculars)
+      this.gearMeshes.binoculars.position.y = this.binoculars ? 0.62 : 0.30; // raise to eyes
+  }
+  capturePhoto() {
+    try {
+      this.renderer.render(this.scene, this.camera);
+      const src = this.renderer.domElement;
+      const cv = document.createElement("canvas");
+      cv.width = 320; cv.height = Math.round(320 * src.height / src.width);
+      cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height);
+      const label = `${this.clock.phase} · Day ${this.clock.day} · ${this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z)}`;
+      this.photos.unshift({ img: cv.toDataURL("image/jpeg", 0.72), label });
+      this.photos = this.photos.slice(0, 12);
+      this._verbMsg = "Photograph pressed into the journal — " + label;
+      this._verbMsgT = 3.5;
+      this.save();
+    } catch { this._verbMsg = "The camera shutter sticks. Try again"; this._verbMsgT = 3; }
+  }
+  // Nearest named place in the view cone, for binocular scouting readout.
+  scoutTarget() {
+    const p = this.player, hv = this.camYaw + Math.PI;
+    const fx = Math.sin(hv), fz = Math.cos(hv);
+    let best = null;
+    const places = [...(this.world.pointsOfInterest || []), ...(this.world.habitats || [])];
+    for (const pl of places) {
+      const dx = pl.x - p.pos.x, dz = pl.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d < 25 || d > 900) continue;
+      if ((dx * fx + dz * fz) / d > 0.92 && (!best || d < best.d)) best = { name: pl.name, d: Math.round(d) };
+    }
+    return best;
+  }
+
+  _buildCave() {
+    // One cave in a rock mound (Dec 28 build-out). No lock, no gate:
+    // anyone can walk in; the interior is truly dark until the player's
+    // lamp is switched on (see caveDark dimming in _updateSky).
+    const cave = this.world.cave;
+    this.cave = cave || null;
+    if (!cave) return;
+    const { x: cx, z: cz, floorY } = cave;
+    const R = cave.chamberRadius ?? 17;
+    const g = new THREE.Group();
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x7d6a55, roughness: 1, flatShading: true });
+    const rockDk = new THREE.MeshStandardMaterial({ color: 0x5d4f3f, roughness: 1, flatShading: true });
+    const innerMat = new THREE.MeshStandardMaterial({ color: 0x4a3f33, roughness: 1, flatShading: true, side: THREE.BackSide });
+    const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, ry = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry;
+      m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+    };
+    // Exterior mound: clustered boulders forming a dome ~52 m wide, with a
+    // gap on the south side for the entrance. One InstancedMesh.
+    const moundR = R + 9;
+    const boulders = [];
+    for (let i = 0; i < 46; i++) {
+      const a = hash2(i, 301) * Math.PI * 2;
+      const rr = moundR * (0.55 + hash2(i, 302) * 0.5);
+      const bx = cx + Math.sin(a) * rr, bz = cz + Math.cos(a) * rr;
+      if (bz > cz + R - 2 && Math.abs(bx - cx) < 7.5) continue; // entrance gap (south, +z)
+      const s = 4.5 + hash2(i, 303) * 6.5;
+      const domeY = Math.max(0, 1 - (rr / (moundR * 1.15)) ** 2) * 13;
+      boulders.push({ x: bx, y: floorY + domeY * 0.55 + s * 0.28, z: bz,
+        sx: s, sy: s * (0.72 + hash2(i, 304) * 0.5), sz: s, ry: hash2(i, 305) * 3, dk: i % 3 === 0 });
+    }
+    for (let i = 0; i < 10; i++) { // cap boulders over the chamber roof
+      const a = hash2(i, 311) * Math.PI * 2, rr = hash2(i, 312) * R * 0.75;
+      const s = 5 + hash2(i, 313) * 5;
+      boulders.push({ x: cx + Math.sin(a) * rr, y: floorY + 11.5 + hash2(i, 314) * 2.5,
+        z: cz + Math.cos(a) * rr, sx: s, sy: s * 0.7, sz: s, ry: hash2(i, 315) * 3, dk: false });
+    }
+    for (let i = 0; i < 9; i++) { // entrance rubble
+      const s = 0.5 + hash2(i, 351) * 1.1;
+      boulders.push({ x: cx + (hash2(i, 352) - 0.5) * 15, y: floorY + s * 0.4,
+        z: (cave.entranceZ ?? cz + R + 6) + 3 + hash2(i, 353) * 9, sx: s, sy: s * 0.75, sz: s, ry: i, dk: true });
+    }
+    {
+      const inst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0),
+        new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), boulders.length);
+      const dummy = new THREE.Object3D(), col = new THREE.Color();
+      boulders.forEach((b, i) => {
+        dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, b.ry, 0);
+        dummy.scale.set(b.sx, b.sy, b.sz); dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        inst.setColorAt(i, col.set(b.dk ? 0x5d4f3f : 0x7d6a55));
+      });
+      inst.castShadow = inst.receiveShadow = true; g.add(inst);
+    }
+    // Entrance arch: two jamb boulders + lintel over the tunnel mouth.
+    const ez = cave.entranceZ ?? cz + R + 6;
+    add(new THREE.DodecahedronGeometry(1, 0), rockDk, cx - 3.6, floorY + 2.2, ez, 3.4, 4.6, 3.6, 0.4);
+    add(new THREE.DodecahedronGeometry(1, 0), rockDk, cx + 3.6, floorY + 2.2, ez, 3.4, 4.6, 3.6, 1.1);
+    add(new THREE.DodecahedronGeometry(1, 0), rockMat, cx, floorY + 6.4, ez, 5.6, 2.6, 3.8, 0.2);
+    // Tunnel: walls + roof slab from entrance to chamber (width ~5 m).
+    const tunLen = (ez + 2) - (cz + R * 0.55);
+    const tunMidZ = cz + R * 0.55 + tunLen / 2;
+    const wallGeo = new THREE.BoxGeometry(1.6, 5.6, tunLen);
+    add(wallGeo, innerMat, cx - 3.1, floorY + 2.8, tunMidZ);
+    add(wallGeo, innerMat, cx + 3.1, floorY + 2.8, tunMidZ);
+    add(new THREE.BoxGeometry(7.8, 1.6, tunLen), innerMat, cx, floorY + 6.2, tunMidZ);
+    // Chamber: cylinder wall with a south gap for the tunnel + domed roof.
+    const gap = 0.34; // radians either side of due south (+z, theta 0)
+    const wall = new THREE.Mesh(
+      new THREE.CylinderGeometry(R, R * 1.04, 9, 26, 1, true, gap, Math.PI * 2 - gap * 2), innerMat);
+    wall.position.set(cx, floorY + 4.5, cz); wall.receiveShadow = true; g.add(wall);
+    const roof = new THREE.Mesh(
+      new THREE.SphereGeometry(R * 1.02, 26, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), innerMat);
+    roof.position.set(cx, floorY + 6.2, cz); roof.scale.y = 0.62; g.add(roof);
+    // Stalactites (hanging) + stalagmites (rising), instanced cones.
+    const dummy = new THREE.Object3D();
+    const spikes = (count, hanging) => {
+      const geo = new THREE.ConeGeometry(0.55, 3.2, 7);
+      if (hanging) geo.rotateX(Math.PI);
+      const m = new THREE.InstancedMesh(geo,
+        new THREE.MeshStandardMaterial({ color: 0x8a7a63, roughness: 1, flatShading: true }), count);
+      for (let i = 0; i < count; i++) {
+        const a = hash2(i, hanging ? 321 : 331) * Math.PI * 2;
+        const rr = 3 + hash2(i, hanging ? 322 : 332) * (R - 5.5);
+        const px = cx + Math.sin(a) * rr, pz = cz + Math.cos(a) * rr;
+        const s = 0.5 + hash2(i, hanging ? 323 : 333) * 1.15;
+        dummy.position.set(px, hanging ? floorY + 10.6 - (rr / R) * 2.6 : floorY + 1.2 * s, pz);
+        dummy.rotation.set(0, hash2(i, 324) * 3, 0);
+        dummy.scale.set(s, s * (0.8 + hash2(i, 325) * 0.9), s);
+        dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+      }
+      m.castShadow = true; m.receiveShadow = true; g.add(m);
+    };
+    spikes(42, true); spikes(34, false);
+    // Fossil bed: half-buried ribcage arcs + skull + limb bones, NW chamber.
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xd8cdb4, roughness: 0.9, flatShading: true });
+    const fx = cx - 7.5, fz = cz - 6.5;
+    this.fossilPos = { x: fx, z: fz };
+    for (let i = 0; i < 7; i++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(1.9 - Math.abs(i - 3) * 0.22, 0.11, 6, 14, Math.PI * 0.95), boneMat);
+      rib.position.set(fx + (i - 3) * 0.85, floorY + 0.15, fz);
+      rib.rotation.set(0, Math.PI / 2, 0.12); rib.castShadow = true; g.add(rib);
+    }
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 6.4, 7), boneMat);
+    spine.position.set(fx, floorY + 1.55, fz); spine.rotation.z = Math.PI / 2; spine.castShadow = true; g.add(spine);
+    const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), boneMat);
+    skull.position.set(fx + 4.3, floorY + 0.55, fz + 0.6); skull.scale.set(1.5, 0.85, 0.95);
+    skull.rotation.y = 0.6; skull.castShadow = true; g.add(skull);
+    for (let i = 0; i < 5; i++) {
+      const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 2.4, 6), boneMat);
+      bone.position.set(fx - 2 + hash2(i, 341) * 6, floorY + 0.18, fz + 2.4 + hash2(i, 342) * 2.5);
+      bone.rotation.set(Math.PI / 2, 0, hash2(i, 343) * 3); bone.castShadow = true; g.add(bone);
+    }
+    this.scene.add(g);
+  }
+
+  // Cave darkness factor for a position: 0 outside, 1 deep inside.
+  // Entrance light spill: fades in along the tunnel, full in the chamber.
+  caveDarkAt(x, z) {
+    const cave = this.cave;
+    if (!cave) return 0;
+    const R = cave.chamberRadius ?? 17;
+    const dChamber = Math.hypot(x - cave.x, z - cave.z);
+    if (dChamber < R) return Math.min(1, 0.72 + (R - dChamber) / R * 0.45);
+    const ez = cave.entranceZ ?? cave.z + R + 6;
+    if (Math.abs(x - cave.x) < 3.4 && z > cave.z && z < ez + 3)
+      return Math.max(0, Math.min(0.78, (ez + 3 - z) / (ez - cave.z) * 0.95));
+    return 0;
+  }
+
+  setLamp(on) {
+    this.lampOn = !!on;
+    if (this.lampLight) this.lampLight.intensity = this.lampOn ? 55 : 0;
+    if (this.lampGlass) {
+      this.lampGlass.material.emissiveIntensity = this.lampOn ? 2.6 : 0.04;
+      this.lampGlass.material.color.set(this.lampOn ? 0xffd9a0 : 0x8a7a5c);
+    }
+    if (this.hud?.setLamp) this.hud.setLamp(this.lampOn);
+  }
+  toggleLamp() { this.setLamp(!this.lampOn); this.save(); }
 
   _buildPlayer() {
     // Low-poly field naturalist (Dec 28 playtest: no more stick figure).
@@ -346,6 +686,62 @@ export class Engine {
       armL: aL.sh, armR: aR.sh, elbowL: aL.el, elbowR: aR.el,
       legL: lL.hip, legR: lR.hip, kneeL: lL.knee, kneeR: lR.knee };
 
+    // Field lamp in the left hand: cage, glass, handle. Dark until the
+    // player switches it on (L / HUD button) — caves stay black without it.
+    const lampG = new THREE.Group();
+    lampG.position.set(0, -0.40, -0.03); aL.el.add(lampG);
+    const cageMat = M(0x3d3a36, 0.55);
+    const lampGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.13, 10),
+      new THREE.MeshStandardMaterial({ color: 0x8a7a5c, roughness: 0.35,
+        emissive: 0xffb45c, emissiveIntensity: 0.04 }));
+    lampGlass.position.y = -0.10; lampG.add(lampGlass);
+    for (const [lx, lz] of [[-0.07,-0.07],[0.07,-0.07],[-0.07,0.07],[0.07,0.07]]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.17, 0.016), cageMat);
+      post.position.set(lx, -0.10, lz); lampG.add(post);
+    }
+    const lampTop = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.07, 10), cageMat);
+    lampTop.position.y = 0.005; lampG.add(lampTop);
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.045, 10), cageMat);
+    lampBase.position.y = -0.19; lampG.add(lampBase);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.011, 6, 12, Math.PI), cageMat);
+    handle.position.y = 0.04; lampG.add(handle);
+    this.lampMesh = lampG; this.lampGlass = lampGlass;
+    // Equipped gear visible on the body (inventory system).
+    const gear = {};
+    { // binoculars: twin barrels on a chest strap
+      const bg = new THREE.Group(); bg.position.set(0, 0.30, -0.24); torso.add(bg);
+      for (const sx of [-1, 1]) {
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.16, 10), cageMat);
+        barrel.rotation.x = Math.PI / 2; barrel.position.set(sx * 0.062, 0, 0); barrel.castShadow = true; bg.add(barrel);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.04, 10),
+          new THREE.MeshStandardMaterial({ color: 0x2a4a6a, roughness: 0.2 }));
+        lens.position.set(sx * 0.062, 0, -0.085); lens.rotation.y = Math.PI; bg.add(lens);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.05), cageMat); bg.add(bridge);
+      gear.binoculars = bg;
+    }
+    { // camera: body + lens on chest
+      const cg = new THREE.Group(); cg.position.set(0.17, 0.22, -0.22); torso.add(cg);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.07), cageMat);
+      body.castShadow = true; cg.add(body);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.045, 0.06, 10), M(0x22201e, 0.4));
+      lens.rotation.x = Math.PI / 2; lens.position.z = -0.06; cg.add(lens);
+      gear.camera = cg;
+    }
+    { // journal: book at the belt
+      const jg = new THREE.Group(); jg.position.set(-0.24, 0.02, -0.10); hips.add(jg);
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.16), M(0x7a3b2e));
+      book.castShadow = true; jg.add(book);
+      const pages = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.20, 0.145), M(0xe8dfc8));
+      pages.position.x = -0.004; jg.add(pages);
+      gear.journal = jg;
+    }
+    gear.lamp = lampG;
+    this.gearMeshes = gear;
+    this.lampLight = new THREE.PointLight(0xffb45c, 0, 42, 1.55);
+    this.scene.add(this.lampLight);
+    if (this.lampOn) this.setLamp(true);
+
     // Soft contact shadow blob (grounds the character even where the
     // directional shadow is soft/absent at night).
     const cv = document.createElement("canvas"); cv.width = cv.height = 128;
@@ -360,7 +756,7 @@ export class Engine {
 
     g.rotation.order = "YXZ"; // yaw (heading) then local pitch (swim lean)
     this.scene.add(g);
-    this.player = { group: g, pos: new THREE.Vector3(), heading: 0, speed: 0, walkCycle: 0, crouch: false, crouchAmt: 0, water: "dry", waterDepth: 0, idleT: 0 };
+    this.player = { group: g, pos: new THREE.Vector3(), heading: 0, speed: 0, walkCycle: 0, crouch: false, crouchAmt: 0, water: "dry", waterDepth: 0, idleT: 0, vy: 0, jumpY: 0, grounded: true, runToggle: false };
   }
 
   _input(canvas) {
@@ -370,12 +766,33 @@ export class Engine {
       if (e.code.startsWith("Arrow") || e.code.startsWith("Page")) e.preventDefault();
       if (e.code === "KeyV" || e.code === "Home") this.resetLook();
       this.keys.add(e.code); if (e.code === "KeyC") this.player.crouch = !this.player.crouch;
+      if (e.code === "KeyL" && !e.repeat) this.toggleLamp();
+      if (e.code === "Space" && !e.repeat) { e.preventDefault(); this.jump(); }
+      if (e.code === "KeyE" && !e.repeat) this.interact();
+      if (!e.repeat && /^Digit[1-9]$/.test(e.code)) {
+        const item = this.items[Number(e.code.slice(5)) - 1];
+        if (item) this.equip(item.id, true);
+      }
+      if (!e.repeat && e.code === "KeyI") this.hud?.toggleInventory?.();
+      if (!e.repeat) {
+        const item = (this.items || []).find(i => i.key === e.code);
+        if (item && item.id !== "lamp") this.equip(item.id, true); // L handled above
+      }
     });
     addEventListener("keyup", e => this.keys.delete(e.code));
     canvas.style.touchAction = "none";
+    this._pointers = new Map(); this._pinchD = 0;
     const stick = this.hud?.stick;
     canvas.addEventListener("pointerdown", e => {
       canvas.setPointerCapture(e.pointerId);
+      this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this._pointers.size === 2) {
+        const [a, b] = [...this._pointers.values()];
+        this._pinchD = Math.hypot(a.x - b.x, a.y - b.y);
+        this.joy.active = false; this.joy.x = this.joy.y = 0; if (stick) stick.hidden = true;
+        this.look.id = null;
+        return;
+      }
       if (e.pointerType === "touch" && e.clientX < innerWidth * 0.45 && !this.joy.active) {
         this.joy.active = true; this.joy.id = e.pointerId; this.joy.ox = e.clientX; this.joy.oy = e.clientY;
         if (stick) { stick.hidden = false; stick.style.left = (e.clientX - 55) + "px"; stick.style.top = (e.clientY - 55) + "px"; }
@@ -387,6 +804,14 @@ export class Engine {
       }
     });
     canvas.addEventListener("pointermove", e => {
+      if (this._pointers.has(e.pointerId)) this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this._pointers.size === 2) { // pinch zoom (mobile convention)
+        const [a, b] = [...this._pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (this._pinchD > 0) this.camDist = THREE.MathUtils.clamp((this.camDist || 11) * this._pinchD / Math.max(20, d), 5, 26);
+        this._pinchD = d;
+        return;
+      }
       if (this.joy.active && e.pointerId === this.joy.id) {
         let dx = (e.clientX - this.joy.ox) / 48, dy = (e.clientY - this.joy.oy) / 48;
         const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
@@ -400,6 +825,7 @@ export class Engine {
       }
     });
     const end = e => {
+      this._pointers.delete(e.pointerId); this._pinchD = 0;
       if (e.pointerId === this.joy.id) { this.joy.active = false; this.joy.x = this.joy.y = 0; if (stick) stick.hidden = true; }
       if (e.pointerId === this.look.id) this.look.id = null;
     };
@@ -408,6 +834,15 @@ export class Engine {
       this.camDist = THREE.MathUtils.clamp((this.camDist || 11) + Math.sign(e.deltaY) * 1.6, 5, 26);
     }, { passive: true });
     this.camDist = 11;
+    if (this.hud?.lampBtn) {
+      this.hud.lampBtn.addEventListener("click", () => this.toggleLamp());
+      if (this.hud.setLamp) this.hud.setLamp(this.lampOn);
+    }
+    const wire = (btn, fn) => btn?.addEventListener("click", fn);
+    wire(this.hud?.jumpBtn, () => this.jump());
+    wire(this.hud?.crouchBtn, () => { this.player.crouch = !this.player.crouch; this.hud.setCrouch?.(this.player.crouch); });
+    wire(this.hud?.runBtn, () => { this.player.runToggle = !this.player.runToggle; this.hud.setRun?.(this.player.runToggle); });
+    wire(this.hud?.interactBtn, () => this.interact());
   }
 
   _nearby(hash, x, z) {
@@ -431,9 +866,48 @@ export class Engine {
     }
     p.softSlow = this._nearby(this._softHash, p.pos.x, p.pos.z)
       .some(c => Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.r);
+    // Cave: mound shell blocks except the entrance tunnel; chamber wall
+    // and tunnel walls contain the player once inside. No gate — the
+    // tunnel is always open, the lamp only decides whether you can see.
+    const cave = this.cave;
+    if (cave) {
+      const R = cave.chamberRadius ?? 17, ez = cave.entranceZ ?? cave.z + R + 6;
+      const dx = p.pos.x - cave.x, dz = p.pos.z - cave.z;
+      const d = Math.hypot(dx, dz);
+      const inTunnel = Math.abs(dx) < 3.4 && p.pos.z > cave.z - 2 && p.pos.z < ez + 6;
+      const inside = d < R || inTunnel;
+      if (!inside && d < R + 10.5 && !(Math.abs(dx) < 4.2 && p.pos.z > cave.z)) {
+        // push out of the mound shell
+        const rr = R + 10.5;
+        if (d > 0.01) { p.pos.x = cave.x + dx / d * rr; p.pos.z = cave.z + dz / d * rr; p.colliding = true; }
+      }
+      if (d < R + 2 && !inTunnel && d > R - 1.6) {
+        const rr = R - 1.6;
+        p.pos.x = cave.x + dx / d * rr; p.pos.z = cave.z + dz / d * rr; p.colliding = true;
+      }
+      if (p.pos.z > cave.z + 5 && p.pos.z < ez + 6 && Math.abs(dx) < 7 && d > R - 6)
+        p.pos.x = cave.x + THREE.MathUtils.clamp(dx, -2.15, 2.15); // tunnel walls
+    }
   }
 
   resetLook() { this.lookTimer = 0; this.pitchOffset = 0; this._resettingLook = true; }
+
+  jump() {
+    const p = this.player;
+    if (!p.grounded) return;
+    p.vy = p.water === "swim" ? 3.2 : 7.6; // buoyancy: weaker hop from water
+    p.grounded = false;
+  }
+  interact() {
+    const it = this._interactable;
+    if (!it) return;
+    this._interacted = it.id;
+    if (it.id === "fossil") this._verbMsg = "Sketched in the journal: ribcage, seven ribs, no skull in reach of the light";
+    else if (it.id === "nesting") this._verbMsg = "Egg mounds, still warm from the sun. You back away quietly";
+    else if (it.id === "cave") { this.toggleLamp(); this._verbMsg = this.lampOn ? "Lamp lit. The dark steps back" : "Lamp out. The dark returns"; }
+    this._verbMsgT = 4;
+    this.save();
+  }
 
   _snapPlayerToGround() {
     // No walking on water (Dec 28 playtest): feet follow terrain under
@@ -443,53 +917,72 @@ export class Engine {
     const h = this.heightfield.heightAt(p.pos.x, p.pos.z);
     p.waterDepth = Math.max(0, this.heightfield.waterLevel - h);
     p.water = waterMode(p.waterDepth);
-    p.pos.y = p.water === "swim" ? this.heightfield.waterLevel - 0.38 : h;
+    p.pos.y = (p.water === "swim" ? this.heightfield.waterLevel - 0.38 : h) + (p.jumpY || 0);
     p.group.position.copy(p.pos);
     p.group.rotation.x = p.water === "swim" ? 1.05 : 0; // head toward movement
   }
 
   _updatePlayer(dt) {
-    // Third-person tank controls (Akito playtest, Dec 28 2026): character
-    // always faces away from camera; Left/Right (A/D, joystick x) TURN the
-    // character and the camera follows behind; W/Up (joystick up) moves
-    // forward in facing direction; S/Down steps back, still facing forward.
+    // Camera-relative movement (modern third-person convention, Dec 28
+    // research): WASD / left stick move relative to the CAMERA — W away
+    // from camera, D screen-right — and the character turns smoothly
+    // toward the move direction. Camera orbit is independent (right-side
+    // drag). Supersedes pure tank controls, which were a fixed-camera
+    // workaround; Akito's free-look + ease-back-behind are kept.
     const p = this.player, k = this.keys;
-    let turn = this.joy.x;            // joystick right = turn right
-    let fwd = -this.joy.y;            // joystick up = forward
+    let strafe = this.joy.x, fwd = -this.joy.y;
     if (k.has("KeyW") || k.has("ArrowUp")) fwd += 1;
     if (k.has("KeyS") || k.has("ArrowDown")) fwd -= 1;
-    if (k.has("KeyA") || k.has("ArrowLeft")) turn -= 1;
-    if (k.has("KeyD") || k.has("ArrowRight")) turn += 1;
-    turn = THREE.MathUtils.clamp(turn, -1, 1);
-    fwd = THREE.MathUtils.clamp(fwd, -1, 1);
-    const run = k.has("ShiftLeft") || k.has("ShiftRight") || fwd > 0.92;
-    const baseSpeed = p.crouch && p.water !== "swim" ? 2.0 : run ? 8.5 : 4.6;
-    const maxSpeed = baseSpeed * waterSpeedScale(p.waterDepth || 0) * (p.softSlow ? 0.72 : 1); // ferns/bushes rustle-slow
-    if (Math.abs(turn) > 0.04) p.heading = tankStep(p.heading, turn, dt, p.crouch ? 1.4 : 1.9);
-    // Slope ahead (signed by movement direction): climb slower, too steep
-    // blocks. No treadmill: blocked/clamped movement zeroes speed + anim.
-    const dir = fwd < 0 ? -1 : 1;
-    const aheadX = p.pos.x + Math.sin(p.heading) * dir * 2.2;
-    const aheadZ = p.pos.z + Math.cos(p.heading) * dir * 2.2;
+    if (k.has("KeyA") || k.has("ArrowLeft")) strafe -= 1;
+    if (k.has("KeyD") || k.has("ArrowRight")) strafe += 1;
+    const mag = Math.min(1, Math.hypot(strafe, fwd));
+    const viewHeading = this.camYaw + Math.PI; // direction camera looks
+    const moveX = Math.sin(viewHeading) * fwd - Math.cos(viewHeading) * strafe;
+    const moveZ = Math.cos(viewHeading) * fwd + Math.sin(viewHeading) * strafe;
+    const hasMove = mag > 0.08;
+    if (hasMove) {
+      const desired = Math.atan2(moveX, moveZ);
+      p.heading = angleLerp(p.heading, desired, Math.min(1, dt * 9)); // smooth turn-to-move
+    }
+    const run = k.has("ShiftLeft") || k.has("ShiftRight") || p.runToggle || mag > 0.94;
+    const baseSpeed = this.binoculars ? 1.6 : p.crouch && p.water !== "swim" ? 2.0 : run ? 8.5 : 4.6;
+    const maxSpeed = baseSpeed * waterSpeedScale(p.waterDepth || 0) * (p.softSlow ? 0.72 : 1); // push through foliage
+    // Slope ahead along facing: climb slower, step up small ledges,
+    // too steep blocks/slides. No treadmill.
+    const aheadX = p.pos.x + Math.sin(p.heading) * 2.2;
+    const aheadZ = p.pos.z + Math.cos(p.heading) * 2.2;
     const grade = p.water === "swim" ? 0
       : (this.heightfield.heightAt(aheadX, aheadZ) - this.heightfield.heightAt(p.pos.x, p.pos.z)) / 2.2;
     p.grade = grade;
-    const slopeScale = slopeSpeedScale(grade);
-    const targetSpeed = (fwd >= 0 ? maxSpeed * fwd : maxSpeed * 0.55 * fwd) * slopeScale;
-    p.speed = lerp(p.speed, targetSpeed, Math.min(1, dt * (Math.abs(fwd) > 0.04 ? 6 : 8)));
-    if (Math.abs(p.speed) < 0.02 && Math.abs(fwd) <= 0.04) p.speed = 0;
+    let slopeScale = slopeSpeedScale(grade);
+    if (slopeScale === 0 && grade * 2.2 < 0.55) slopeScale = 0.55; // step-up ledge
+    const targetSpeed = maxSpeed * mag * slopeScale;
+    p.speed = lerp(p.speed, targetSpeed, Math.min(1, dt * (hasMove ? 6 : 8)));
+    if (Math.abs(p.speed) < 0.02 && !hasMove) p.speed = 0;
     const prevX = p.pos.x, prevZ = p.pos.z;
     p.pos.x += Math.sin(p.heading) * p.speed * dt;
     p.pos.z += Math.cos(p.heading) * p.speed * dt;
-    // Soft world boundary: badlands bluffs rise from edge>0.78 of half-size;
-    // hard clamp 30 m inside the 2x2 km terrain edge so the player can
-    // never walk off into void. Clamp = gentle stop, turn around to leave.
+    // Slope slide: on ground too steep to stand, gravity pulls downhill.
+    if (p.grounded && p.water !== "swim") {
+      const e = 1.6, hf = this.heightfield;
+      const gx = (hf.heightAt(p.pos.x + e, p.pos.z) - hf.heightAt(p.pos.x - e, p.pos.z)) / (2 * e);
+      const gz = (hf.heightAt(p.pos.x, p.pos.z + e) - hf.heightAt(p.pos.x, p.pos.z - e)) / (2 * e);
+      const g = Math.hypot(gx, gz);
+      if (g > 1.15) { p.pos.x -= gx / g * dt * 3.2; p.pos.z -= gz / g * dt * 3.2; }
+    }
+    // Jump/gravity arc (buoyancy handled in jump()).
+    if (!p.grounded) {
+      p.vy -= 22 * dt;
+      p.jumpY += p.vy * dt;
+      if (p.jumpY <= 0) { p.jumpY = 0; p.vy = 0; p.grounded = true; }
+    }
+    // Soft world boundary: bluffs + hard clamp 30 m inside terrain edge.
     const lim = this.heightfield.size / 2 - 30;
     p.pos.x = THREE.MathUtils.clamp(p.pos.x, -lim, lim);
     p.pos.z = THREE.MathUtils.clamp(p.pos.z, -lim, lim);
     this._collide();
     const moved = Math.hypot(p.pos.x - prevX, p.pos.z - prevZ);
-    p.blocked = Math.abs(fwd) > 0.04 && moved < Math.abs(p.speed) * dt * 0.25;
+    p.blocked = hasMove && moved < Math.abs(p.speed) * dt * 0.25;
     if (p.blocked) p.speed = lerp(p.speed, 0, Math.min(1, dt * 10));
     this._snapPlayerToGround();
     p.group.rotation.y = p.heading;
@@ -553,8 +1046,8 @@ export class Engine {
     // Holds ~3.5s after last look input, then eases back behind character.
     // V / Home / double-tap resets immediately.
     let lookTurn = 0, lookPitch = 0;
-    if (k.has("KeyQ") || k.has("Comma")) lookTurn += 1;   // look left
-    if (k.has("KeyE") || k.has("Period")) lookTurn -= 1;  // look right
+    if (k.has("Comma")) lookTurn += 1;   // look left (E is interact)
+    if (k.has("Period")) lookTurn -= 1;  // look right
     if (k.has("KeyR") || k.has("PageUp")) lookPitch -= 1; // look up
     if (k.has("KeyF") || k.has("PageDown")) lookPitch += 1; // look down
     if (lookTurn || lookPitch) {
@@ -563,9 +1056,9 @@ export class Engine {
       this.lookTimer = 3.5; this._resettingLook = false;
     }
     if (this.lookTimer > 0) this.lookTimer -= dt;
-    const active = Math.abs(turn) > 0.04 || Math.abs(fwd) > 0.04;
+    const active = hasMove;
     if ((active || this._resettingLook) && this.look.id == null && this.lookTimer <= 0) {
-      this.camYaw = angleLerp(this.camYaw, p.heading + Math.PI, dt * (this._resettingLook ? 7 : 2.2));
+      this.camYaw = angleLerp(this.camYaw, p.heading + Math.PI, dt * (this._resettingLook ? 7 : 0.45)); // gentle follow, orbit stays yours
       if (Math.abs(((this.camYaw - p.heading - Math.PI + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.02) this._resettingLook = false;
     }
     // Camera follow. Pitch follows terrain slope (look up uphill, down
@@ -575,14 +1068,66 @@ export class Engine {
     this._effPitch = lerp(this._effPitch ?? this.camPitch,
       THREE.MathUtils.clamp(this.camPitch + (this.pitchOffset || 0) - slopePitch, -0.25, 1.15),
       Math.min(1, dt * 3.5));
-    const dist = this.camDist || 11, ep = this._effPitch;
+    let dist = lerp(this.camDist || 11, 4.4, this.caveDark || 0); // closer camera underground
+    const ep = this._effPitch;
+    { // Boom collision: shorten before terrain, tree trunks, cave walls.
+      const dirX = Math.sin(this.camYaw) * Math.cos(ep), dirZ = Math.cos(this.camYaw) * Math.cos(ep);
+      const dirY = Math.sin(ep);
+      for (let i = 3; i <= 12; i++) {
+        const d = dist * i / 12;
+        const sx = p.pos.x + dirX * d, sz = p.pos.z + dirZ * d, sy = p.pos.y + 2.2 + dirY * d;
+        let hit = sy < this.heightfield.heightAt(sx, sz) + 0.55;
+        if (!hit && this._colHash)
+          hit = this._nearby(this._colHash, sx, sz).some(c => Math.hypot(sx - c.x, sz - c.z) < c.r + 0.35);
+        if (!hit && this.cave && (this.caveDark || 0) > 0.05) {
+          const cd = Math.hypot(sx - this.cave.x, sz - this.cave.z);
+          hit = (cd > (this.cave.chamberRadius ?? 17) - 0.8 && sz < this.cave.z + 8) ||
+                sy > this.cave.floorY + 6.6; // stay under the cave roof
+        }
+        if (hit) { dist = Math.max(2.2, dist * (i - 1) / 12); break; }
+      }
+    }
     const cx = p.pos.x + Math.sin(this.camYaw) * Math.cos(ep) * dist;
     const cz = p.pos.z + Math.cos(this.camYaw) * Math.cos(ep) * dist;
-    const cy = Math.max(p.pos.y + 2.2 + Math.sin(ep) * dist,
+    let cy = Math.max(p.pos.y + 2.2 + Math.sin(ep) * dist,
       this.heightfield.heightAt(cx, cz) + 1.2);
+    if (this.cave && (this.caveDark || 0) > 0.05) cy = Math.min(cy, this.cave.floorY + 6.4);
     this.camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
     this.camera.lookAt(p.pos.x, p.pos.y + 2.0 + Math.tan(slopePitch) * dist * 0.55, p.pos.z);
     this.sky.position.copy(this.camera.position);
+    // Cave darkness eases with depth; lamp light rides in the left hand.
+    const darkTarget = this.caveDarkAt(p.pos.x, p.pos.z);
+    this.caveDark = lerp(this.caveDark || 0, darkTarget, Math.min(1, dt * 3.2));
+    this.inCave = darkTarget > 0.25;
+    if (this.lampLight) {
+      const lp = new THREE.Vector3();
+      this.lampGlass.getWorldPosition(lp);
+      this.lampLight.position.copy(lp);
+      if (this.lampOn)
+        this.lampLight.intensity = 55 * (1 + Math.sin(p.idleT * 11.3) * 0.035 + Math.sin(p.idleT * 23.7) * 0.025);
+    }
+    if (this.hud?.showVerb) {
+      let verb = ""; this._interactable = null;
+      if (this._verbMsgT > 0) { this._verbMsgT -= dt; verb = this._verbMsg || ""; }
+      else if (this.fossilPos && Math.hypot(p.pos.x - this.fossilPos.x, p.pos.z - this.fossilPos.z) < 7) {
+        verb = "[E] Sketch the fossil bed — a great ribcage in cave earth";
+        this._interactable = { id: "fossil" };
+      } else if ((this.world.habitats || []).some(hb => hb.kind === "nesting" &&
+               Math.hypot(p.pos.x - hb.x, p.pos.z - hb.z) < 22)) {
+        verb = "[E] Look closer — egg mounds on the sandy levee. Tread softly";
+        this._interactable = { id: "nesting" };
+      } else if (this.cave && !this.inCave &&
+               Math.hypot(p.pos.x - this.cave.x, p.pos.z - (this.cave.entranceZ ?? this.cave.z + 23)) < 13) {
+        verb = this.lampOn ? "The Bone Cave — lamp lit, mind the dark" : "[E] Light your lamp — a cave mouth, dark inside";
+        this._interactable = { id: "cave" };
+      }
+      if (!verb && this.binoculars) {
+        const t = this.scoutTarget();
+        verb = t ? `Binoculars: ${t.name}, about ${t.d} m` : "Binoculars: open valley, nothing named in view";
+      }
+      if (verb !== this._verb) { this._verb = verb; this.hud.showVerb(verb); }
+      this.hud.setInteract?.(!!this._interactable);
+    }
   }
 
   _updateSky() {
@@ -597,18 +1142,26 @@ export class Engine {
     const sunDir = new THREE.Vector3(Math.cos(azimuth) * 0.85, Math.max(elevation, -0.4), Math.sin(azimuth) * 0.55).normalize();
     this.sun.position.copy(p).addScaledVector(sunDir, 320);
     this.sun.target.position.copy(p);
-    this.sun.color.copy(sky.sun); this.sun.intensity = sky.si;
-    this.sun.castShadow = elevation > 0.02;
-    this.hemi.color.copy(sky.hor); this.hemi.intensity = sky.hi;
-    this.moon.intensity = elevation < -0.08 ? 1.4 : elevation < 0.05 ? 0.45 : 0; // blue-silver moonlight
+    // Inside the cave, daylight dies with depth: near-black without the
+    // lamp, only a faint spill near the entrance.
+    const dark = this.caveDark || 0, keep = 1 - dark * 0.985;
+    this.sun.color.copy(sky.sun); this.sun.intensity = sky.si * keep;
+    this.sun.castShadow = elevation > 0.02 && dark < 0.6;
+    this.hemi.color.copy(sky.hor); this.hemi.intensity = sky.hi * keep + dark * 0.012;
+    this.moon.intensity = (elevation < -0.08 ? 1.4 : elevation < 0.05 ? 0.45 : 0) * keep; // blue-silver moonlight
+    if (dark > 0.02) {
+      this.scene.fog.color.copy(sky.fog).lerp(new THREE.Color(0x050403), dark);
+      this.scene.fog.near = lerp(this.scene.fog.near, 4, dark);
+      this.scene.fog.far = lerp(this.scene.fog.far, 60, dark);
+    }
     this.moon.position.set(p.x - sunDir.x * 300, p.y + 260, p.z - sunDir.z * 300);
     this.starMat.opacity = THREE.MathUtils.clamp((-elevation - 0.02) * 3.4, 0, 1);
     const c = this.camera.position;
     this.sunBall.position.copy(c).addScaledVector(sunDir, 2200);
-    this.sunBall.visible = elevation > -0.12;
+    this.sunBall.visible = elevation > -0.12 && dark < 0.5;
     this.sunBall.material.color.copy(sky.sun);
     this.moonBall.position.set(c.x - sunDir.x * 2200, c.y + Math.max(0.25, -elevation) * 1500, c.z - sunDir.z * 2200);
-    this.moonBall.visible = elevation < 0.12;
+    this.moonBall.visible = elevation < 0.12 && dark < 0.5;
     this.waterMat.uniforms.color.value.copy(sky.top).lerp(new THREE.Color(0x1d4e63), 0.55);
     if (this.hud) {
       this.hud.setClock(this.clock.phase, formatTime(t), this.clock.day);
@@ -620,7 +1173,7 @@ export class Engine {
     this._last = performance.now(); this._frames = 0; this._fpsT = 0; this.fps = 0;
     const loop = now => {
       requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - this._last) / 1000); this._last = now;
+      const dt = THREE.MathUtils.clamp((now - this._last) / 1000, 0, 0.05); this._last = now;
       this.clock.update(dt);
       this._updatePlayer(dt);
       this._updateSky();
@@ -642,7 +1195,8 @@ export class Engine {
       player: { x: +this.player.pos.x.toFixed(1), y: +this.player.pos.y.toFixed(1), z: +this.player.pos.z.toFixed(1),
         heading: +this.player.heading.toFixed(3), speed: +this.player.speed.toFixed(2),
         water: this.player.water, waterDepth: +(this.player.waterDepth || 0).toFixed(2), grade: +(this.player.grade || 0).toFixed(2), blocked: !!this.player.blocked },
-      camYaw: +this.camYaw.toFixed(3),
+      camYaw: +this.camYaw.toFixed(3), lamp: !!this.lampOn,
+      inCave: !!this.inCave, equipped: this.equipped, binoculars: !!this.binoculars, photos: (this.photos || []).length, grounded: !!this.player.grounded, jumpY: +(this.player.jumpY || 0).toFixed(2), caveDark: +(this.caveDark || 0).toFixed(2),
       biome: this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z), vegetation: this.vegCounts };
   }
 }

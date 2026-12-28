@@ -475,3 +475,52 @@ Myst-like island on `plugin-puzzle`, or creature game on `plugin-battle`. Whatev
 - **State slice:** the namespaced portion of the save file a plugin owns.
 - **POI:** point of interest; discoverable named place.
 - **Simulation radius:** distance within which creatures simulate fully; beyond it, groups move as schedule points.
+
+## Controls research notes (Dec 28, 2026)
+
+Conventions adopted from modern third-person games (Unity/Unreal templates,
+Genshin Impact / ARK Mobile touch layouts):
+
+- **Camera-relative movement is the modern default.** Tank controls were a
+  fixed-camera workaround (Resident Evil/Tomb Raider era); with a free orbit
+  camera they add a mental translation layer. WASD / left stick now move
+  relative to the camera (W = away from camera, D = screen-right) and the
+  character turns smoothly toward the move direction. This supersedes the
+  Phase 0 tank scheme; Akito's rulings kept: character faces travel
+  direction, free-look head-turn while walking, view eases back behind
+  after a few seconds (gentle follow, orbit otherwise stays where put),
+  V/double-tap reset.
+- **Camera rig:** orbit + tilt by drag (right side on touch), wheel/pinch
+  zoom, boom collision (pulls in before terrain, trunks, cave walls),
+  closer boom underground, slope-following pitch.
+- **Desktop:** WASD/arrows, mouse-drag orbit, wheel zoom, Shift run,
+  Space jump, C crouch, L lamp, E interact, V reset view, ,/. look,
+  R/F pitch.
+- **Phone:** left virtual joystick (camera-relative), right-side drag
+  camera, pinch zoom, buttons Jump / Run toggle / Crouch / Lamp, contextual
+  Use button when an interactable is near.
+- **Physics expectations:** gravity jump arc (weaker hop from water =
+  buoyancy), step-up small ledges, slope slowdown + slide on too-steep
+  ground, wade/swim with slowdown, push-through foliage slowdown, solid
+  collision with slide-around, never die/drown (Akito's ruling).
+- **Not adopted:** soft-lock/Z-targeting (no combat in v1; observe mode
+  later), stamina (exploration game, no punishment meters).
+
+Sources: Genshin Impact mobile layout (left joystick, drag camera, pinch
+zoom, right-side jump/sprint buttons) — game8.co/games/Genshin-Impact/
+archives/297508; camera history (tank controls as fixed-camera solution,
+Mario 64 camera-relative convention, boom collision/damping) —
+gamedev-canon.alekseiprikhodko.com/m03-cameras.html.
+
+## Inventory / explorer gear (Dec 28, 2026)
+
+Engine-level, data-driven: games define items in world data
+(`world.items`: id, name, icon, key, slot, description); the engine owns
+inventory state, hotbar (1-4 / tap), inventory panel (I / Gear button),
+equipped-item visibility on the character, and use actions. Unlimited
+carry for now (Akito ruling — no cap, no weight). Starter gear:
+binoculars (B: zoom view + scout readout of named places/distance,
+movement slows while glassing), camera (P: photograph into the journal),
+field lamp (L, always visible in hand), journal (J: typed notes +
+photo entries, persisted in the save; dictation later). Gear enables
+exploration; nothing gates progress (no Zelda-style locks).

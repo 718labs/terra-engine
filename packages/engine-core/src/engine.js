@@ -14,7 +14,7 @@ function mixColor(c1, c2, t) { return new THREE.Color(lerp(c1.r,c2.r,t), lerp(c1
 
 // Sky/light keyframes by sun elevation: [elevation, skyTop, horizon, fog, sun, sunI, hemiI]
 const SKY_KEYS = [
-  [-0.35, 0x050914, 0x0d1626, 0x0a1220, 0x8fb4ff, 0.0, 0.22],
+  [-0.35, 0x1a3050, 0x3a5480, 0x2a405c, 0xa9c6ff, 0.0, 0.88], // moonlit floor: never pitch black
   [-0.06, 0x2a3560, 0xe08a52, 0x9a7a68, 0xff9a55, 0.8, 0.55],
   [ 0.10, 0x4a7ec2, 0xf2c184, 0xc9b294, 0xffc27d, 1.7, 0.62],
   [ 0.45, 0x3f83d6, 0xbfe0f2, 0xc4dcee, 0xfff2dd, 2.6, 0.85],
@@ -131,7 +131,7 @@ export class Engine {
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    this.starMat = new THREE.PointsMaterial({ color: 0xdfeaff, size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+    this.starMat = new THREE.PointsMaterial({ color: 0xdfeaff, size: 3.9, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
     this.scene.add(new THREE.Points(sg, this.starMat));
     this.sunBall = new THREE.Mesh(new THREE.SphereGeometry(46, 16, 12),
       new THREE.MeshBasicMaterial({ color: 0xffe9b0, fog: false }));
@@ -478,7 +478,7 @@ export class Engine {
     this.skyMat.uniforms.hor.value.copy(sky.hor);
     this.scene.fog.color.copy(sky.fog);
     this.scene.fog.near = elevation < -0.05 ? 90 : 180;
-    this.scene.fog.far = elevation < -0.05 ? 620 : 1150;
+    this.scene.fog.far = elevation < -0.05 ? 780 : 1150;
     const p = this.player.pos;
     const sunDir = new THREE.Vector3(Math.cos(azimuth) * 0.85, Math.max(elevation, -0.4), Math.sin(azimuth) * 0.55).normalize();
     this.sun.position.copy(p).addScaledVector(sunDir, 320);
@@ -486,9 +486,9 @@ export class Engine {
     this.sun.color.copy(sky.sun); this.sun.intensity = sky.si;
     this.sun.castShadow = elevation > 0.02;
     this.hemi.color.copy(sky.hor); this.hemi.intensity = sky.hi;
-    this.moon.intensity = elevation < -0.08 ? 0.5 : 0;
+    this.moon.intensity = elevation < -0.08 ? 1.4 : elevation < 0.05 ? 0.45 : 0; // blue-silver moonlight
     this.moon.position.set(p.x - sunDir.x * 300, p.y + 260, p.z - sunDir.z * 300);
-    this.starMat.opacity = THREE.MathUtils.clamp((-elevation - 0.04) * 3.2, 0, 0.95);
+    this.starMat.opacity = THREE.MathUtils.clamp((-elevation - 0.02) * 3.4, 0, 1);
     const c = this.camera.position;
     this.sunBall.position.copy(c).addScaledVector(sunDir, 2200);
     this.sunBall.visible = elevation > -0.12;

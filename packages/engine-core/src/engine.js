@@ -31,6 +31,44 @@ function skyAt(elev) {
            sun: mixColor(a.sun, b.sun, t), si: lerp(a.si, b.si, t), hi: lerp(a.hi, b.hi, t) };
 }
 
+// Character appearance options (engine-level; games may override via
+// world.appearance). Values are hex colors or style ids; saved in save slot.
+export const APPEARANCE_GROUPS = [
+  { id:"body", label:"Body", options:[
+    {value:"male",label:"Male"},{value:"female",label:"Female"} ] },
+  { id:"skin", label:"Skin", options:[
+    ["#f2c9a4","Light"],["#e0ac82","Warm"],["#c98a5e","Tan"],["#a96a42","Brown"],["#7d4c2c","Deep"],["#54331e","Rich"]
+  ].map(([value,label])=>({value,label,color:value})) },
+  { id:"hairStyle", label:"Hair style", options:[
+    {value:"cap",label:"Short"},{value:"bun",label:"Bun"},{value:"mohawk",label:"Mohawk"},{value:"bald",label:"Bald"} ] },
+  { id:"hair", label:"Hair color", options:[
+    ["#2e241c","Black"],["#5a3d24","Brown"],["#8a5a2e","Auburn"],["#c9a44e","Blond"],["#b8b4ac","Gray"],["#7a3b2e","Red"]
+  ].map(([value,label])=>({value,label,color:value})) },
+  { id:"hatStyle", label:"Hat", options:[
+    {value:"brim",label:"Field hat"},{value:"cap",label:"Cap"},{value:"none",label:"No hat"} ] },
+  { id:"hat", label:"Hat color", options:[
+    ["#a8895c","Tan"],["#7d8b5a","Olive"],["#8a4a38","Rust"],["#44586e","Slate"],["#e8dfc8","Cream"]
+  ].map(([value,label])=>({value,label,color:value})) },
+  { id:"shirt", label:"Shirt", options:[
+    ["#7d8b5a","Olive"],["#44586e","Slate"],["#9c4a38","Rust"],["#c9a44e","Mustard"],["#e8dfc8","Cream"],["#5d4a6e","Plum"]
+  ].map(([value,label])=>({value,label,color:value})) },
+  { id:"pants", label:"Pants", options:[
+    ["#5d5244","Brown"],["#3d4654","Charcoal"],["#6e5a3a","Khaki"],["#44586e","Denim"],["#7a3b2e","Brick"]
+  ].map(([value,label])=>({value,label,color:value})) },
+  { id:"shoes", label:"Shoes", options:[
+    ["#4a3524","Boots"],["#22201e","Black"],["#8a5a34","Tan"],["#e8dfc8","Canvas"]
+  ].map(([value,label])=>({value,label,color:value})) },
+  { id:"scarf", label:"Scarf", options:[
+    ["#9c4a38","Rust"],["#c9a44e","Mustard"],["#44586e","Slate"],["#7d8b5a","Olive"],["#b85a78","Rose"]
+  ].map(([value,label])=>({value,label,color:value})) },
+  { id:"pack", label:"Backpack", options:[
+    ["#8a5a34","Brown"],["#7d8b5a","Olive"],["#9c4a38","Rust"],["#44586e","Slate"],["#5d4a6e","Plum"]
+  ].map(([value,label])=>({value,label,color:value})) },
+];
+export const DEFAULT_APPEARANCE = { body:"male", skin:"#c98a5e", hairStyle:"cap", hair:"#2e241c",
+  hatStyle:"brim", hat:"#a8895c", shirt:"#7d8b5a", pants:"#5d5244",
+  shoes:"#4a3524", scarf:"#9c4a38", pack:"#8a5a34" };
+
 export class Engine {
   constructor({ canvas, world, hud = null, saveSystem = null, params = {} }) {
     this.world = world; this.hud = hud; this.saveSystem = saveSystem;
@@ -87,6 +125,8 @@ export class Engine {
       if (c.notes) this.notes = c.notes;
       if (Array.isArray(c.photos)) this.photos = c.photos;
       if (c.equipped) this.equip(c.equipped);
+      if (c.appearance) this.applyAppearance(c.appearance, false);
+      if (Array.isArray(c.seenGear)) this._seenGear = new Set(c.seenGear);
     }
     this._snapPlayerToGround();
     this.caveDark = this.caveDarkAt(this.player.pos.x, this.player.pos.z); // no daylight fade-in if spawning inside
@@ -114,6 +154,7 @@ export class Engine {
       pos: { x: +this.player.pos.x.toFixed(1), z: +this.player.pos.z.toFixed(1) },
       heading: +this.player.heading.toFixed(3), clock: this.clock.serialize(), lamp: !!this.lampOn,
       equipped: this.equipped, notes: this.notes || "", photos: this.photos || [],
+      appearance: this.appearance, seenGear: [...(this._seenGear || [])],
     }, plugins: {} });
     if (ok && this.hud) this.hud.flashSaved();
   }
@@ -409,9 +450,22 @@ export class Engine {
   _initInventory() {
     this.items = this.world.items || [];
     this.equipped = this.items[0]?.id || null;
-    this.notes = ""; this.photos = []; this.binoculars = false;
+    this.notes = ""; this.photos = []; this.binoculars = false; this.cameraView = false;
+    // Every view's ✕ Close / shutter routes here (Dec 28 clarity fix).
+    this.hud?.setCloseHandler?.(id => this.closeView(id));
+    this.hud?.setShutterHandler?.(() => this.capturePhoto());
+    this.hud?.setCustomizeHandler?.(() => this.openCustomizer());
+    this.hud?.setCustomizerHandlers?.({
+      onPick: (g, v) => this.applyAppearance({ ...this.appearance, [g]: v }, false),
+      onDone: () => this.closeCustomizer(true),
+      onCancel: () => this.closeCustomizer(false),
+      onRotate: dx => { if (this.player) this.player.heading += dx * 0.01; },
+    });
+    this.appearance = { ...DEFAULT_APPEARANCE, ...(this.world.appearance || {}) };
+    this._seenGear = new Set();
     this.hud?.renderHotbar?.(this.items, this.equipped, id => this.equip(id, true));
     this.hud?.renderInventory?.(this.items, this.equipped, id => this.equip(id, true));
+    this.applyAppearance(this.appearance, false);
   }
   equip(id, use = false) {
     if (!this.items.some(i => i.id === id)) return;
@@ -423,11 +477,102 @@ export class Engine {
     if (use) this.useItem(id);
     this.save();
   }
+  // One view at a time; using the same gear again puts it away. This is
+  // the exit path a first-timer can find: tap gear again, ✕ Close, or Esc.
+  closeView(id) {
+    if (id === "binoculars" && this.binoculars) this.toggleBinoculars();
+    else if (id === "camera" && this.cameraView) this.toggleCameraView();
+    else if (id === "journal") this.hud?.closeJournal?.();
+    else if (id === "inventory") this.hud?.closeInventory?.();
+    else if (id === "controls") this.hud?.hideControls?.();
+    else if (id === "customizer") this.closeCustomizer(false);
+  }
+  closeAllViews(except = null) {
+    if (except !== "binoculars" && this.binoculars) this.toggleBinoculars();
+    if (except !== "camera" && this.cameraView) this.toggleCameraView();
+    if (except !== "journal") this.hud?.closeJournal?.();
+    if (except !== "inventory") this.hud?.closeInventory?.();
+    if (except !== "customizer" && this.customizing) this.closeCustomizer(false);
+  }
+  // --- Character customizer: live preview, Done/Cancel (Dec 28) ---
+  openCustomizer() {
+    this.closeAllViews(); this.hud?.hideControls?.();
+    this._appearanceBefore = { ...this.appearance };
+    this._custHeading = this.player.heading;
+    this.customizing = true;
+    this.hud?.renderCustomizer?.(APPEARANCE_GROUPS, this.appearance);
+  }
+  closeCustomizer(done) {
+    if (!done && this._appearanceBefore) this.applyAppearance(this._appearanceBefore, false);
+    this.customizing = false;
+    this.hud?.closeCustomizer?.();
+    if (done) this.save();
+  }
+  applyAppearance(next, save = true) {
+    this.appearance = { ...DEFAULT_APPEARANCE, ...next };
+    const a = this.appearance, M = this.appearanceMats;
+    if (M) {
+      const set = (mat, hex, dk = 0.82) => { if (mat) mat.color.set(hex); };
+      set(M.skin, a.skin); set(M.hair, a.hair); set(M.hat, a.hat);
+      set(M.shirt, a.shirt); set(M.pants, a.pants); set(M.shoes, a.shoes);
+      set(M.scarf, a.scarf); set(M.pack, a.pack);
+      if (M.shirtDk) M.shirtDk.color.set(a.shirt).multiplyScalar(0.8);
+      if (M.packDk) M.packDk.color.set(a.pack).multiplyScalar(0.8);
+      if (this.hatGroup) this.hatGroup.visible = a.hatStyle !== "none";
+      if (this.hatBrim) this.hatBrim.visible = a.hatStyle === "brim";
+      if (this.hatCap) this.hatCap.visible = a.hatStyle === "cap";
+      if (this.hairMeshes) for (const [style, mesh] of Object.entries(this.hairMeshes))
+        mesh.visible = style === a.hairStyle;
+      // Body proportions: same gear/animations, different build.
+      const f = a.body === "female", P = this.parts;
+      if (P) {
+        P.hips.scale.set(f ? 1.14 : 1, 1, 1);
+        P.torso.scale.set(f ? 0.9 : 1, 1, f ? 0.94 : 1);
+        P.armL.position.x = f ? -0.27 : -0.30; P.armR.position.x = f ? 0.27 : 0.30;
+        P.head.scale.setScalar(f ? 0.96 : 1);
+        if (this.hairMeshes?.cap) this.hairMeshes.cap.scale.set(0.94, f ? 1.25 : 0.92, 0.98);
+      }
+    }
+    if (save) this.save();
+  }
+  firstUseHint(id) {
+    if (this._seenGear?.has(id)) return;
+    this._seenGear?.add(id);
+    const hints = {
+      binoculars: "Binoculars: drag to look far ahead. The readout names places and distances. Tap Binoculars again to exit.",
+      camera: "Camera: drag to aim, tap ● Photo. Photos go into your Journal. Tap Camera again to exit.",
+      journal: "Journal: write notes here; your photos and sketches are kept with them, saved on this device.",
+      lamp: "Lamp on: light for caves and night. Tap Lamp again to turn it off.",
+    };
+    if (hints[id]) { this._verbMsg = hints[id]; this._verbMsgT = 6; }
+  }
   useItem(id = this.equipped) {
+    this.firstUseHint(id);
     if (id === "lamp") this.toggleLamp();
-    else if (id === "binoculars") this.toggleBinoculars();
-    else if (id === "camera") this.capturePhoto();
-    else if (id === "journal") this.hud?.toggleJournal?.(this.notes, this.photos, n => { this.notes = n; this.save(); });
+    else if (id === "binoculars") { this.closeAllViews("binoculars"); this.toggleBinoculars(); }
+    else if (id === "camera") { this.closeAllViews("camera"); this.toggleCameraView(); }
+    else if (id === "journal") {
+      const opening = !this.hud?.journalOpen?.();
+      if (opening) this.closeAllViews("journal");
+      this.hud?.toggleJournal?.(this.notes, this.photos, n => { this.notes = n; this.save(); });
+    }
+  }
+  setCrouch(on) {
+    this.player.crouch = !!on;
+    this.hud?.setCrouch?.(this.player.crouch);
+    this._stateDirty = true;
+  }
+  setRunToggle(on) {
+    this.player.runToggle = !!on;
+    if (on && this.player.crouch) this.setCrouch(false); // running stands you up
+    this.hud?.setRun?.(this.player.runToggle);
+    this._stateDirty = true;
+  }
+  toggleCameraView() {
+    this.cameraView = !this.cameraView;
+    this.hud?.setCameraView?.(this.cameraView);
+    if (this.gearMeshes?.camera)
+      this.gearMeshes.camera.position.y = this.cameraView ? 0.58 : 0.32; // raise to eye
   }
   toggleBinoculars() {
     this.binoculars = !this.binoculars;
@@ -447,7 +592,7 @@ export class Engine {
       const label = `${this.clock.phase} · Day ${this.clock.day} · ${this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z)}`;
       this.photos.unshift({ img: cv.toDataURL("image/jpeg", 0.72), label });
       this.photos = this.photos.slice(0, 12);
-      this._verbMsg = "Photograph pressed into the journal — " + label;
+      this._verbMsg = "Photo saved to your journal — tap Journal to see it. " + label;
       this._verbMsgT = 3.5;
       this.save();
     } catch { this._verbMsg = "The camera shutter sticks. Try again"; this._verbMsgT = 3; }
@@ -618,6 +763,9 @@ export class Engine {
     const shirt = M(0x7d8b5a), shirtDk = M(0x64714a), trousers = M(0x5d5244),
       skin = M(0xb07a52, 0.75), hair = M(0x2e241c), leather = M(0x6b4a2f),
       packMat = M(0x8a5a34), packDk = M(0x6e4525), hatMat = M(0xa8895c), bootMat = M(0x4a3524);
+    const scarfMat = M(0x9c4a38);
+    this.appearanceMats = { skin, hair, hat: hatMat, shirt, shirtDk, pants: trousers,
+      shoes: bootMat, scarf: scarfMat, pack: packMat, packDk };
     const add = (parent, geo, mat, x, y, z, sx=1, sy=1, sz=1) => {
       const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
       m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m;
@@ -652,12 +800,24 @@ export class Engine {
     add(neck, new THREE.CylinderGeometry(0.065, 0.075, 0.13, 8), skin, 0, 0.04, 0);
     const head = limb(neck, 0, 0.10, 0);
     add(head, new THREE.SphereGeometry(0.145, 12, 10), skin, 0, 0.10, 0, 0.92, 1.08, 0.98);
-    add(head, new THREE.SphereGeometry(0.148, 12, 8), hair, 0, 0.13, 0.035, 0.94, 0.92, 0.98); // hair cap/back
+    const hairCap = add(head, new THREE.SphereGeometry(0.148, 12, 8), hair, 0, 0.13, 0.035, 0.94, 0.92, 0.98);
+    const hairBun = add(head, new THREE.SphereGeometry(0.085, 10, 8), hair, 0, 0.24, 0.13);
+    const hairMohawk = add(head, new THREE.BoxGeometry(0.045, 0.16, 0.26), hair, 0, 0.27, 0.01);
+    hairBun.visible = hairMohawk.visible = false;
+    this.hairMeshes = { cap: hairCap, bun: hairBun, mohawk: hairMohawk, bald: new THREE.Group() };
     add(head, new THREE.ConeGeometry(0.028, 0.07, 6), skin, 0, 0.075, -0.15).rotation.x = -Math.PI/2.3; // nose
     for (const sx of [-1, 1]) add(head, new THREE.SphereGeometry(0.016, 6, 6), hair, sx*0.052, 0.115, -0.132);
-    add(head, new THREE.CylinderGeometry(0.235, 0.255, 0.035, 14), hatMat, 0, 0.205, 0); // brim
-    add(head, new THREE.CylinderGeometry(0.135, 0.155, 0.14, 12), hatMat, 0, 0.285, 0);  // crown
-    add(head, new THREE.CylinderGeometry(0.158, 0.16, 0.045, 12), leather, 0, 0.23, 0);  // hat band
+    const hatGroup = new THREE.Group(); head.add(hatGroup);
+    const hatBrim = new THREE.Group(); hatGroup.add(hatBrim);
+    add(hatBrim, new THREE.CylinderGeometry(0.235, 0.255, 0.035, 14), hatMat, 0, 0.205, 0);
+    add(hatBrim, new THREE.CylinderGeometry(0.135, 0.155, 0.14, 12), hatMat, 0, 0.285, 0);
+    add(hatBrim, new THREE.CylinderGeometry(0.158, 0.16, 0.045, 12), leather, 0, 0.23, 0);
+    const hatCap = new THREE.Group(); hatCap.visible = false; hatGroup.add(hatCap);
+    add(hatCap, new THREE.SphereGeometry(0.155, 12, 8), hatMat, 0, 0.16, 0, 0.95, 0.75, 1);
+    add(hatCap, new THREE.BoxGeometry(0.20, 0.025, 0.16), hatMat, 0, 0.17, -0.19); // cap peak
+    this.hatGroup = hatGroup; this.hatBrim = hatBrim; this.hatCap = hatCap;
+    const scarf = add(neck, new THREE.TorusGeometry(0.105, 0.045, 8, 14), scarfMat, 0, 0.02, 0);
+    scarf.rotation.x = Math.PI / 2.25;
 
     // Arms: shoulder ball, upper arm (rolled sleeve), elbow, forearm, hand
     const mkArm = side => {
@@ -763,9 +923,19 @@ export class Engine {
     this.keys = new Set(); this.joy = { x: 0, y: 0, active: false, id: null };
     this.look = { id: null, lx: 0, ly: 0 };
     addEventListener("keydown", e => {
+      if (e.code === "Escape") { // exit whatever view is open, topmost first
+        if (this.hud?.customizerOpen?.()) this.closeView("customizer");
+        else if (this.hud?.controlsOpen?.()) this.closeView("controls");
+        else if (this.binoculars) this.closeView("binoculars");
+        else if (this.cameraView) this.closeView("camera");
+        else if (this.hud?.journalOpen?.()) this.closeView("journal");
+        else if (this.hud?.inventoryOpen?.()) this.closeView("inventory");
+        return;
+      }
+      if (/^(TEXTAREA|INPUT)$/.test(e.target?.tagName || "")) return; // typing notes
       if (e.code.startsWith("Arrow") || e.code.startsWith("Page")) e.preventDefault();
       if (e.code === "KeyV" || e.code === "Home") this.resetLook();
-      this.keys.add(e.code); if (e.code === "KeyC") this.player.crouch = !this.player.crouch;
+      this.keys.add(e.code); if (e.code === "KeyC" && !e.repeat) this.setCrouch(!this.player.crouch);
       if (e.code === "KeyL" && !e.repeat) this.toggleLamp();
       if (e.code === "Space" && !e.repeat) { e.preventDefault(); this.jump(); }
       if (e.code === "KeyE" && !e.repeat) this.interact();
@@ -773,13 +943,16 @@ export class Engine {
         const item = this.items[Number(e.code.slice(5)) - 1];
         if (item) this.equip(item.id, true);
       }
-      if (!e.repeat && e.code === "KeyI") this.hud?.toggleInventory?.();
+      if (!e.repeat && e.code === "KeyI") {
+        if (!this.hud?.inventoryOpen?.()) this.closeAllViews("inventory");
+        this.hud?.toggleInventory?.();
+      }
       if (!e.repeat) {
         const item = (this.items || []).find(i => i.key === e.code);
         if (item && item.id !== "lamp") this.equip(item.id, true); // L handled above
       }
     });
-    addEventListener("keyup", e => this.keys.delete(e.code));
+    addEventListener("keyup", e => { if (e.code === "Space") e.preventDefault(); this.keys.delete(e.code); });
     canvas.style.touchAction = "none";
     this._pointers = new Map(); this._pinchD = 0;
     const stick = this.hud?.stick;
@@ -840,8 +1013,8 @@ export class Engine {
     }
     const wire = (btn, fn) => btn?.addEventListener("click", fn);
     wire(this.hud?.jumpBtn, () => this.jump());
-    wire(this.hud?.crouchBtn, () => { this.player.crouch = !this.player.crouch; this.hud.setCrouch?.(this.player.crouch); });
-    wire(this.hud?.runBtn, () => { this.player.runToggle = !this.player.runToggle; this.hud.setRun?.(this.player.runToggle); });
+    wire(this.hud?.crouchBtn, () => this.setCrouch(!this.player.crouch));
+    wire(this.hud?.runBtn, () => this.setRunToggle(!this.player.runToggle));
     wire(this.hud?.interactBtn, () => this.interact());
   }
 
@@ -894,6 +1067,7 @@ export class Engine {
 
   jump() {
     const p = this.player;
+    if (p.crouch) this.setCrouch(false); // jumping stands you up
     if (!p.grounded) return;
     p.vy = p.water === "swim" ? 3.2 : 7.6; // buoyancy: weaker hop from water
     p.grounded = false;
@@ -935,7 +1109,7 @@ export class Engine {
     if (k.has("KeyS") || k.has("ArrowDown")) fwd -= 1;
     if (k.has("KeyA") || k.has("ArrowLeft")) strafe -= 1;
     if (k.has("KeyD") || k.has("ArrowRight")) strafe += 1;
-    const mag = Math.min(1, Math.hypot(strafe, fwd));
+    const mag = this.customizing ? 0 : Math.min(1, Math.hypot(strafe, fwd));
     const viewHeading = this.camYaw + Math.PI; // direction camera looks
     const moveX = Math.sin(viewHeading) * fwd - Math.cos(viewHeading) * strafe;
     const moveZ = Math.cos(viewHeading) * fwd + Math.sin(viewHeading) * strafe;
@@ -944,8 +1118,10 @@ export class Engine {
       const desired = Math.atan2(moveX, moveZ);
       p.heading = angleLerp(p.heading, desired, Math.min(1, dt * 9)); // smooth turn-to-move
     }
-    const run = k.has("ShiftLeft") || k.has("ShiftRight") || p.runToggle || mag > 0.94;
-    const baseSpeed = this.binoculars ? 1.6 : p.crouch && p.water !== "swim" ? 2.0 : run ? 8.5 : 4.6;
+    const run = k.has("ShiftLeft") || k.has("ShiftRight") || p.runToggle || (this.joy.active && mag > 0.94); // full stick push runs; keyboard W must not
+    if (run && hasMove && p.crouch) this.setCrouch(false); // push to run = stand up
+    const crouching = p.crouch && p.water !== "swim";
+    const baseSpeed = this.binoculars ? 1.6 : crouching ? 2.2 : run ? 8.5 : 4.6; // crouch-walk: slow, never stuck
     const maxSpeed = baseSpeed * waterSpeedScale(p.waterDepth || 0) * (p.softSlow ? 0.72 : 1); // push through foliage
     // Slope ahead along facing: climb slower, step up small ledges,
     // too steep blocks/slides. No treadmill.
@@ -1092,8 +1268,14 @@ export class Engine {
     let cy = Math.max(p.pos.y + 2.2 + Math.sin(ep) * dist,
       this.heightfield.heightAt(cx, cz) + 1.2);
     if (this.cave && (this.caveDark || 0) > 0.05) cy = Math.min(cy, this.cave.floorY + 6.4);
-    this.camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
+    if (this.customizing) {
+        const fh = (this._custHeading ?? p.heading) + Math.PI; // in front of explorer
+        this.camera.position.set(p.pos.x + Math.sin(fh) * 3.4, p.pos.y + 1.55, p.pos.z + Math.cos(fh) * 3.4);
+        this.camera.lookAt(p.pos.x, p.pos.y + 1.05, p.pos.z);
+      } else {
+        this.camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 7));
     this.camera.lookAt(p.pos.x, p.pos.y + 2.0 + Math.tan(slopePitch) * dist * 0.55, p.pos.z);
+      }
     this.sky.position.copy(this.camera.position);
     // Cave darkness eases with depth; lamp light rides in the left hand.
     const darkTarget = this.caveDarkAt(p.pos.x, p.pos.z);
@@ -1110,15 +1292,15 @@ export class Engine {
       let verb = ""; this._interactable = null;
       if (this._verbMsgT > 0) { this._verbMsgT -= dt; verb = this._verbMsg || ""; }
       else if (this.fossilPos && Math.hypot(p.pos.x - this.fossilPos.x, p.pos.z - this.fossilPos.z) < 7) {
-        verb = "[E] Sketch the fossil bed — a great ribcage in cave earth";
+        verb = "Tap Use (or press E) to sketch the fossil bed — a great ribcage in cave earth";
         this._interactable = { id: "fossil" };
       } else if ((this.world.habitats || []).some(hb => hb.kind === "nesting" &&
                Math.hypot(p.pos.x - hb.x, p.pos.z - hb.z) < 22)) {
-        verb = "[E] Look closer — egg mounds on the sandy levee. Tread softly";
+        verb = "Tap Use (or press E) to look closer — egg mounds on the sandy levee. Tread softly";
         this._interactable = { id: "nesting" };
       } else if (this.cave && !this.inCave &&
                Math.hypot(p.pos.x - this.cave.x, p.pos.z - (this.cave.entranceZ ?? this.cave.z + 23)) < 13) {
-        verb = this.lampOn ? "The Bone Cave — lamp lit, mind the dark" : "[E] Light your lamp — a cave mouth, dark inside";
+        verb = this.lampOn ? "The Bone Cave — lamp lit, mind the dark" : "Tap Use (or press E) to light your lamp — a cave mouth, dark inside";
         this._interactable = { id: "cave" };
       }
       if (!verb && this.binoculars) {
@@ -1126,6 +1308,16 @@ export class Engine {
         verb = t ? `Binoculars: ${t.name}, about ${t.d} m` : "Binoculars: open valley, nothing named in view";
       }
       if (verb !== this._verb) { this._verb = verb; this.hud.showVerb(verb); }
+      const states = [];
+      if (p.crouch && p.water !== "swim") states.push("Crouching — tap Crouch to stand");
+      if (p.water === "swim") states.push("Swimming");
+      else if (p.water === "wade") states.push("Wading");
+      if (this.binoculars) states.push("Binoculars");
+      if (this.cameraView) states.push("Camera");
+      if (p.runToggle) states.push("Running");
+      if (this.lampOn) states.push("Lamp on");
+      const stateText = states.join(" · ");
+      if (stateText !== this._stateText) { this._stateText = stateText; this.hud.setState?.(stateText); }
       this.hud.setInteract?.(!!this._interactable);
     }
   }
@@ -1196,7 +1388,7 @@ export class Engine {
         heading: +this.player.heading.toFixed(3), speed: +this.player.speed.toFixed(2),
         water: this.player.water, waterDepth: +(this.player.waterDepth || 0).toFixed(2), grade: +(this.player.grade || 0).toFixed(2), blocked: !!this.player.blocked },
       camYaw: +this.camYaw.toFixed(3), lamp: !!this.lampOn,
-      inCave: !!this.inCave, equipped: this.equipped, binoculars: !!this.binoculars, photos: (this.photos || []).length, grounded: !!this.player.grounded, jumpY: +(this.player.jumpY || 0).toFixed(2), caveDark: +(this.caveDark || 0).toFixed(2),
+      inCave: !!this.inCave, equipped: this.equipped, binoculars: !!this.binoculars, cameraView: !!this.cameraView, crouch: !!this.player.crouch, runToggle: !!this.player.runToggle, customizing: !!this.customizing, appearance: this.appearance, photos: (this.photos || []).length, grounded: !!this.player.grounded, jumpY: +(this.player.jumpY || 0).toFixed(2), caveDark: +(this.caveDark || 0).toFixed(2),
       biome: this.heightfield.biomeAt(this.player.pos.x, this.player.pos.z), vegetation: this.vegCounts };
   }
 }

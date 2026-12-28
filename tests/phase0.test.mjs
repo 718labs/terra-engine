@@ -48,3 +48,35 @@ test("dual-slot save roundtrip and corrupt recovery", () => {
   assert.equal(s.load().core.pos.x, 1);
   assert.ok(checksum("abc") !== checksum("abd"));
 });
+
+// Tank controls (Dec 28 2026 playtest): right must turn right, left left.
+import { tankStep, angleLerp, wrapAngle } from "../packages/engine-core/src/controls.js";
+test("tank controls: right turns toward screen-right, left toward screen-left", () => {
+  // heading 0 faces +z, camera behind at -z looking +z; screen-right is -x.
+  const right = tankStep(0, +1, 0.5);
+  assert.ok(Math.sin(right) < 0, `right turn heads toward -x (sin=${Math.sin(right)})`);
+  const left = tankStep(0, -1, 0.5);
+  assert.ok(Math.sin(left) > 0, `left turn heads toward +x (sin=${Math.sin(left)})`);
+  assert.equal(tankStep(1.2, 0, 0.5), 1.2);
+  // camera re-align target wraps the short way
+  assert.ok(Math.abs(wrapAngle(angleLerp(3.1, -3.1, 0.5) - Math.PI)) < 0.2 || Math.abs(angleLerp(3.1, -3.1, 0.5)) > 3);
+});
+test("world boundary clamp range inside terrain", () => {
+  const lim = world.sizeMeters[0] / 2 - 30;
+  assert.equal(lim, 994);
+  const hf = new Heightfield(world);
+  assert.ok(hf.heightAt(994, 0) > 20, "bluffs high at boundary");
+});
+import { waterMode, waterSpeedScale } from "../packages/engine-core/src/controls.js";
+test("water: wade shallows, swim deep, slowdown", () => {
+  assert.equal(waterMode(0), "dry");
+  assert.equal(waterMode(0.6), "wade");
+  assert.equal(waterMode(1.4), "swim"); // river center depth ~1.3-1.5
+  assert.ok(waterSpeedScale(0.6) < 1 && waterSpeedScale(1.4) < waterSpeedScale(0.6));
+});
+import { slopeSpeedScale } from "../packages/engine-core/src/controls.js";
+test("slope: climb slower, steep blocked, bluff grade climbable", () => {
+  assert.equal(slopeSpeedScale(0), 1);
+  assert.ok(slopeSpeedScale(0.5) > 0.5 && slopeSpeedScale(0.5) < 1);
+  assert.equal(slopeSpeedScale(1.4), 0);
+});

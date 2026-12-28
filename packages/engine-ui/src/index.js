@@ -15,7 +15,8 @@ export function createHud(root) {
       <div class="terra-saved" aria-hidden="true"></div>
       <button class="terra-map-btn" type="button" aria-label="Open field map (M)">🗺 Map</button>
       <button class="terra-help-btn" type="button" aria-label="How to play — controls help">?</button>
-      <button class="terra-mute-btn" type="button" aria-label="Toggle sound">🔊</button>
+      <button class="terra-mute-btn" type="button" aria-label="Enable sound" aria-pressed="false">🔇 Enable sound</button>
+      <button class="terra-audio-banner" type="button">🔇 Sound is off — tap to enable sound</button>
       <button class="terra-fs-btn" type="button" aria-label="Full screen — hide browser bars">⛶ Full screen</button>
       <div class="terra-install" hidden role="dialog" aria-label="Play full screen">
         <button class="terra-view-close" type="button" data-close="install" aria-label="Close full-screen help">✕ Close</button>
@@ -36,14 +37,39 @@ export function createHud(root) {
     <div class="terra-backdrop" hidden></div>
     <div class="terra-panel terra-inventory" hidden role="dialog" aria-label="Explorer gear"></div>
     <div class="terra-panel terra-journal" hidden role="dialog" aria-label="Field journal"></div>
+    <div class="terra-panel terra-camp" hidden role="dialog" aria-label="Camp and rest">
+      <button class="terra-view-close" type="button" data-close="camp" aria-label="Close camp">✕ Close</button>
+      <h2>⛺ Camp</h2>
+      <p class='terra-panel-sub'>Tent pitched, fire laid. Resting passes the hours — herds move to their next ground, weather rolls on, and the nest season advances. Your camp stays here; pitch again anywhere dry.</p>
+      <div class="terra-camp-btns">
+        <button type="button" class="terra-panel-close terra-rest-dawn">🌅 Rest until dawn</button>
+        <button type="button" class="terra-panel-close terra-rest-dusk">🌇 Rest until dusk</button>
+        <button type="button" class="terra-panel-close terra-camp-cancel">Not yet — keep exploring</button>
+      </div>
+    </div>
+    <div class="terra-panel terra-species-card" hidden role="dialog" aria-label="Species information">
+      <button class="terra-view-close" type="button" data-close="species" aria-label="Close species card">✕ Close</button>
+      <div class="terra-species-body"></div>
+    </div>
     <div class="terra-binoc" hidden>
-      <button class="terra-view-close" type="button" data-close="binoculars" aria-label="Exit binoculars">✕ Close</button>
-      <div class="terra-view-hint">Binoculars — drag to look around. Tap ✕ Close, or tap Binoculars again, to exit.</div>
+      <div class="terra-binoc-mask" aria-hidden="true"></div>
+      <button class="terra-view-close" type="button" data-close="binoculars" aria-label="Exit binoculars">✕ Exit binoculars</button>
+      <div class="terra-binoc-zoom" role="group" aria-label="Binocular zoom">
+        <button type="button" class="terra-binoc-out" aria-label="Zoom out">−</button>
+        <span class="terra-binoc-level">4×</span>
+        <button type="button" class="terra-binoc-in" aria-label="Zoom in">+</button>
+      </div>
+      <div class="terra-view-hint">🔭 Drag anywhere to pan · Pinch or tap + / − to zoom · ✕ exits</div>
     </div>
     <div class="terra-camera-view" hidden>
       <div class="terra-cam-frame" aria-hidden="true"></div>
-      <button class="terra-view-close" type="button" data-close="camera" aria-label="Exit camera">✕ Close</button>
-      <div class="terra-view-hint">Camera — drag to aim. Tap the shutter to take a photo. Tap ✕ Close, or tap Camera again, to exit.</div>
+      <button class="terra-view-close" type="button" data-close="camera" aria-label="Exit camera">✕ Exit camera</button>
+      <div class="terra-binoc-zoom terra-cam-zoom" role="group" aria-label="Camera zoom">
+        <button type="button" class="terra-cam-out" aria-label="Zoom out">−</button>
+        <span class="terra-cam-level">1×</span>
+        <button type="button" class="terra-cam-in" aria-label="Zoom in">+</button>
+      </div>
+      <div class="terra-view-hint">📷 Drag anywhere to aim · Pinch or tap + / − to zoom · ● Photo shoots · ✕ exits</div>
       <button class="terra-shutter" type="button" aria-label="Take photo">● Photo</button>
     </div>
     <div class="terra-controls" hidden role="dialog" aria-label="How to play">
@@ -59,8 +85,12 @@ export function createHud(root) {
         <li><b>Interact</b> — when a prompt appears, tap Use (E)</li>
         <li><b>Map</b> — tap Map (top right) or press M. The arrow is you; named places appear as you discover them. No animal dots — follow track sign, rumbles, and the binoculars.</li>
         <li><b>Finding Triceratops</b> — fresh three-toed tracks lead northeast from where you started. They graze in the morning, drink at noon, rest in shade at dusk. More groups and lone adults live across the valley.</li>
-        <li><b>Sound</b> — starts on your first tap: footsteps, wind, birds, water, cave echo, dinosaur calls. Tap 🔊 to mute. Dinosaur voices are inference — closed-mouth booms like living archosaurs, not movie roars.</li>
+        <li><b>Sound</b> — footsteps, wind, birds, water, cave echo, dinosaur calls. If you see “Sound is off — tap to enable sound”, tap it (Safari and the installed app both require that tap; any tap also retries). The labelled Sound button at the right always shows on/off and never fades away. Dinosaur voices are inference — closed-mouth booms like living archosaurs, not movie roars.</li>
         <li><b>Full screen</b> — tap ⛶ Full screen (top left) to hide the browser's address bar and tabs. On iPhone, Safari can't do that from a web page — add Hell Creek to your Home Screen instead (Share → Add to Home Screen) and open it from the icon: no bars at all.</li>
+        <li><b>Weather</b> — clouds build, rain falls: track sign washes out and the river rises, so crossings get deeper. After rain, fresh tracks show in the mud.</li>
+        <li><b>Camp</b> — tap Camp kit (T) on dry land to pitch camp and rest until dawn or dusk instead of waiting out the clock.</li>
+        <li><b>Field guide</b> — your Journal tracks every species: seen, sketched, photographed. Complete the guide.</li>
+        <li><b>Nest season</b> — over each 7-day cycle the nesting levee goes eggs → hatchlings → growing young. Babies and juveniles grow as days pass.</li>
         <li><b>This help</b> — tap the ? button any time</li>
       </ul>
       <h2>Your gear</h2>
@@ -69,20 +99,30 @@ export function createHud(root) {
         <li><b>Camera</b> — opens the viewfinder. Drag to aim, tap ● Photo to take a picture. Photos are saved into your Journal with the time and place. Tap Camera again or ✕ Close to exit.</li>
         <li><b>Journal</b> — your field notebook: write notes and see your photos and sketches. Entries stay saved on this device. Tap Journal again or ✕ Close to exit.</li>
         <li><b>Lamp</b> — warm light for caves and night. Tap Lamp again to turn it off. The button and the state chip show when it's on.</li>
+        <li><b>Camp kit</b> — pitch camp and rest until dawn or dusk. Not in water, not in the cave, not beside a predator.</li>
         <li><b>Crouch</b> — move slowly and quietly, good for getting close. Tap Crouch again to stand; running or jumping also stands you up.</li>
       </ul>
 </div>
-      <button type="button" class="terra-panel-close terra-customize-open">Customize your explorer</button>
-      <button type="button" class="terra-panel-close terra-controls-ok">Got it — start exploring</button>
-      <button type="button" class="terra-panel-close terra-tips-replay">Replay quick tips</button>
-      <label class="terra-autohide-row"><input type="checkbox" class="terra-autohide"> Auto-hide HUD — buttons fade while you explore, tap anywhere to bring them back</label>
+      <div class="terra-controls-foot">
+        <button type="button" class="terra-panel-close terra-customize-open">Customize your explorer</button>
+        <button type="button" class="terra-panel-close terra-controls-ok">Got it — start exploring</button>
+        <button type="button" class="terra-panel-close terra-tips-replay">Replay quick tips</button>
+        <label class="terra-autohide-row"><input type="checkbox" class="terra-autohide"> Auto-hide HUD — buttons fade while you explore, tap anywhere to bring them back (the Sound button stays visible)</label>
+      </div>
     </div>
     <div class="terra-map" hidden role="dialog" aria-label="Field map">
       <button class="terra-view-close" type="button" data-close="map" aria-label="Close map">✕ Close</button>
       <h2>Field map</h2>
-      <div class="terra-map-wrap"><canvas class="terra-map-canvas" width="720" height="720"></canvas></div>
-      <p class="terra-map-hint"></p>
-      <p class="terra-panel-sub">▲ is you, pointing where you face. Named places appear once you discover them. Pale ground is where you've walked. Tap Map again, tap ✕ Close, or press M / Esc to exit.</p>
+      <div class="terra-map-cols">
+        <div class="terra-map-wrap"><canvas class="terra-map-canvas" width="720" height="720"></canvas></div>
+        <div class="terra-map-side">
+          <p class="terra-map-hint"></p>
+          <p class="terra-panel-sub">▲ is you, pointing where you face.</p>
+          <p class="terra-panel-sub">Named places appear once you discover them. Pale ground is where you've walked.</p>
+          <p class="terra-panel-sub">No animal dots — follow track sign, rumbles, and the binoculars.</p>
+          <p class="terra-panel-sub">Tap Map again, tap ✕ Close, or press M / Esc to exit.</p>
+        </div>
+      </div>
     </div>
     <div class="terra-cust-stage" hidden><div class="terra-view-hint terra-cust-hint">Your explorer — drag to rotate. Changes preview live.</div></div>
     <div class="terra-customizer" hidden role="dialog" aria-label="Customize your explorer"></div>
@@ -91,7 +131,7 @@ export function createHud(root) {
   const q = s => root.querySelector(s);
   // Engine registers one handler for view exits / shutter; panels can also
   // close themselves so the HUD never traps the player even unwired.
-  let closeHandler = null, shutterHandler = null, customizeHandler = null, custHandlers = {}, mapHandler = null, muteHandler = null;
+  let closeHandler = null, shutterHandler = null, customizeHandler = null, custHandlers = {}, mapHandler = null, muteHandler = null, campHandler = null, binocZoomHandler = null, camZoomHandler = null;
   const backdrop = q(".terra-backdrop");
   const syncBackdrop = () => {
     backdrop.hidden = q(".terra-inventory").hidden && q(".terra-journal").hidden;
@@ -104,7 +144,8 @@ export function createHud(root) {
     if (id === "controls") q(".terra-controls").hidden = true;
     if (id === "install") q(".terra-install").hidden = true;
     if (id === "map") q(".terra-map").hidden = true;
-    if (id === "customizer") { q(".terra-customizer").hidden = true; q(".terra-cust-stage").hidden = true; }
+    if (id === "camp") q(".terra-camp").hidden = true;
+    if (id === "customizer") { q(".terra-customizer").hidden = true; q(".terra-cust-stage").hidden = true; root.classList.remove("terra-customizing"); }
   };
   // Swipe-down-to-close on panels (not while typing in the journal).
   const swipeClose = (el, id) => {
@@ -117,6 +158,7 @@ export function createHud(root) {
       y0 = null;
     }, { passive: true });
   };
+  swipeClose(q(".terra-camp"), "camp");
   swipeClose(q(".terra-inventory"), "inventory");
   swipeClose(q(".terra-journal"), "journal");
   backdrop.addEventListener("click", () => { requestClose("journal"); requestClose("inventory"); });
@@ -133,6 +175,9 @@ export function createHud(root) {
     stage.addEventListener("pointercancel", () => rx = null);
   }
   q(".terra-customize-open").addEventListener("click", () => { q(".terra-controls").hidden = true; customizeHandler?.(); });
+  q(".terra-rest-dawn").addEventListener("click", () => { q(".terra-camp").hidden = true; syncBackdrop(); campHandler?.("dawn"); });
+  q(".terra-rest-dusk").addEventListener("click", () => { q(".terra-camp").hidden = true; syncBackdrop(); campHandler?.("dusk"); });
+  q(".terra-camp-cancel").addEventListener("click", () => requestClose("camp"));
 
   const hud = {
     el: q(".terra-hud"),
@@ -140,9 +185,23 @@ export function createHud(root) {
     setShutterHandler(fn) { shutterHandler = fn; },
     setCustomizeHandler(fn) { customizeHandler = fn; },
     setMapHandler(fn) { mapHandler = fn; },
-    setMuteHandler(fn, muted) { muteHandler = fn;
-      q(".terra-mute-btn").textContent = muted ? "🔇" : "🔊";
-      q(".terra-mute-btn").setAttribute("aria-pressed", muted ? "true" : "false"); },
+    setMuteHandler(fn, state, muted) { muteHandler = fn; hud.setAudioState(state, muted); },
+    // Visible sound state at all times (Safari + installed PWA): a labelled
+    // button that never auto-fades, plus a persistent enable banner until
+    // audio is actually running and unmuted.
+    setAudioState(state = "unavailable", muted = false) {
+      const running = state === "running", on = running && !muted;
+      const btn = q(".terra-mute-btn"), banner = q(".terra-audio-banner");
+      btn.textContent = on ? "🔊 Sound on" : muted && running ? "🔇 Sound off" : "🔇 Enable sound";
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.setAttribute("aria-label", on ? "Sound on — tap to mute" : "Sound off — tap to enable sound");
+      btn.classList.toggle("on", on);
+      banner.hidden = on;
+      banner.textContent = muted && running
+        ? "🔇 Sound is muted — tap to turn sound on"
+        : "🔇 Sound is off — tap to enable sound";
+      root.classList.toggle("terra-audio-pending", !on);
+    },
     mapOpen() { return !q(".terra-map").hidden; },
     setMapOpen(on) { q(".terra-map").hidden = !on;
       q(".terra-map-btn").classList.toggle("on", !!on);
@@ -205,7 +264,7 @@ export function createHud(root) {
     },
     setState(text) { const el = q(".terra-state"); el.textContent = text || ""; el.hidden = !text; },
     customizerOpen() { return !q(".terra-customizer").hidden; },
-    closeCustomizer() { q(".terra-customizer").hidden = true; q(".terra-cust-stage").hidden = true; },
+    closeCustomizer() { q(".terra-customizer").hidden = true; q(".terra-cust-stage").hidden = true; root.classList.remove("terra-customizing"); },
     setCustomizerHandlers(h) { custHandlers = h || {}; },
     // Bottom-sheet picker: category tabs + swatches, live preview on the
     // character standing large in the stage above. Done saves, Cancel reverts.
@@ -216,6 +275,8 @@ export function createHud(root) {
         panel.dataset.tab = tab;
         const g = groups.find(x => x.id === tab);
         panel.innerHTML = `
+          <div class="terra-cust-head"><h2>Customize your explorer</h2>
+            <p>Pick a category, tap an option — your explorer updates live on the right. Drag them to rotate.</p></div>
           <div class="terra-cust-tabs" role="tablist">${groups.map(x =>
             `<button type="button" role="tab" class="terra-cust-tab${x.id === tab ? " on" : ""}" data-tab="${x.id}">${x.label}</button>`).join("")}</div>
           <div class="terra-cust-row">${g.options.map(o =>
@@ -237,6 +298,8 @@ export function createHud(root) {
         panel.querySelector(".terra-cust-cancel").addEventListener("click", () => custHandlers.onCancel?.());
       };
       draw();
+      q(".terra-tip").hidden = true;
+      root.classList.add("terra-customizing");
       q(".terra-cust-stage").hidden = false;
       panel.hidden = false;
     },
@@ -245,7 +308,7 @@ export function createHud(root) {
     showTips(force = false) {
       try { if (!force && localStorage.getItem("terra-tips-seen")) return; } catch {}
       const steps = [
-        { sel: ".terra-mute-btn", text: "🔊 Sound is on — footsteps, wind, birds, and dinosaur calls. Tap here to mute. (Safari: sound starts on your first tap.)" },
+        { sel: ".terra-mute-btn", text: "Sound: footsteps, wind, birds, and dinosaur calls. If it says Enable sound, tap it — Safari and the installed app need that tap. This button always shows whether sound is on or off." },
         { sel: ".terra-hotbar", text: "Your gear: Binoculars to scout far ahead, Camera for photos, Lamp for caves and night, Journal for sketches. Tap one to use it." },
         { sel: ".terra-map-btn", text: "Lost? Tap Map. The arrow is you, the dotted line is Triceratops track sign. No animal dots — tracking is the game." },
         { sel: ".terra-help-btn", text: "Every view has a ✕ Close button — or tap the gear again, or press Esc — to get back to exploring. Tap ? any time to reopen help." },
@@ -263,7 +326,7 @@ export function createHud(root) {
         const r = target?.getBoundingClientRect();
         if (r) {
           const below = r.top < innerHeight / 2;
-          tip.style.left = Math.max(10, Math.min(innerWidth - 300, r.left + r.width / 2 - 140)) + "px";
+          tip.style.left = Math.max(10, Math.min(innerWidth - tip.offsetWidth - 10, r.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
           tip.style.top = (below ? r.bottom + 12 : Math.max(10, r.top - 190)) + "px";
         }
         tip.querySelector(".terra-tip-next").addEventListener("click", () => { i++; i >= steps.length ? done() : draw(); });
@@ -314,9 +377,9 @@ export function createHud(root) {
       const panel = q(".terra-inventory");
       panel.innerHTML = `<button class="terra-view-close" type="button" data-close="inventory" aria-label="Close gear list">✕ Close</button>
         <h2>Explorer gear</h2><p class='terra-panel-sub'>Unlimited carry, for now. Tap an item to use it; tap it again to put it away. Tap outside, swipe down, or tap ✕ Close to exit.</p>` +
-        items.map(item => `<button type="button" class="terra-inv-item${item.id === equipped ? " on" : ""}" data-id="${item.id}">
+        `<div class="terra-inv-grid">` + items.map(item => `<button type="button" class="terra-inv-item${item.id === equipped ? " on" : ""}" data-id="${item.id}">
           <span class="terra-slot-icon">${item.icon || "•"}</span>
-          <span><b>${item.name}</b><small>${item.description || ""}</small></span></button>`).join("");
+          <span><b>${item.name}</b><small>${item.description || ""}</small></span></button>`).join("") + `</div>`;
       panel.querySelector("[data-close]").addEventListener("click", () => requestClose("inventory"));
       panel.querySelectorAll(".terra-inv-item").forEach(b =>
         b.addEventListener("click", () => { onPick(b.dataset.id); closePanel(".terra-inventory"); }));
@@ -332,7 +395,7 @@ export function createHud(root) {
     journalOpen() { return !q(".terra-journal").hidden; },
     closeJournal() { closePanel(".terra-journal"); },
     closeInventory() { closePanel(".terra-inventory"); },
-    toggleJournal(notes, photos, onNotes, force, hint) {
+    toggleJournal(notes, photos, onNotes, force, hint, guide) {
       const panel = q(".terra-journal");
       const open = force === undefined ? panel.hidden : force;
       if (!open) { closePanel(".terra-journal"); return false; }
@@ -340,10 +403,19 @@ export function createHud(root) {
         <h2>Field journal</h2>
         <p class='terra-panel-sub'>Tap ✕ Close, tap Journal again, swipe down, or tap outside to exit.</p>
         ${hint ? `<p class='terra-journal-hint'>${hint}</p>` : ""}
-        <textarea class="terra-notes" rows="6" placeholder="Write what you saw… (dictation later)"></textarea>
-        <div class="terra-photos">${(photos || []).map(ph =>
-          `<figure><img alt="Field photograph" src="${ph.img}"><figcaption>${ph.label}</figcaption></figure>`).join("") ||
-          "<p class='terra-panel-sub'>No photographs yet. Tap Camera at the bottom, then tap ● Photo.</p>"}</div>
+        ${guide ? `<div class="terra-guide"><h3>Field guide — ${guide.filter(g => g.seen).length} of ${guide.length} species seen · ${guide.filter(g => g.sketched).length} sketched · ${guide.filter(g => g.photographed).length} photographed</h3>
+          <div class="terra-guide-grid">${guide.map(g => `<div class="terra-guide-item${g.seen ? " seen" : ""}">
+            <b>${g.seen ? g.name : "Unknown species"}</b>
+            <small>${g.seen ? `${g.sketched ? "✎ sketched" : "○ not sketched"} · ${g.photographed ? "▣ photographed" : "○ no photo"}` : "Not seen yet — follow tracks, calls, and the binoculars"}</small>
+          </div>`).join("")}</div></div>` : ""}
+        <div class="terra-journal-cols">
+          <div class="terra-journal-write"><h3>Your notes</h3>
+            <textarea class="terra-notes" rows="8" placeholder="Write what you saw… (dictation later)"></textarea></div>
+          <div class="terra-journal-photos"><h3>Photographs &amp; sketches</h3>
+            <div class="terra-photos">${(photos || []).map(ph =>
+              `<figure><img alt="Field photograph" src="${ph.img}"><figcaption>${ph.label}</figcaption></figure>`).join("") ||
+              "<p class='terra-panel-sub'>No photographs yet. Tap Camera at the bottom, then tap ● Photo.</p>"}</div></div>
+        </div>
         <button type="button" class="terra-panel-close">Close journal</button>`;
       const ta = panel.querySelector(".terra-notes");
       ta.value = notes || "";
@@ -354,20 +426,53 @@ export function createHud(root) {
       panel.hidden = false; syncBackdrop();
       return true;
     },
-    setBinoculars(on) { q(".terra-binoc").hidden = !on; },
-    setCameraView(on) { q(".terra-camera-view").hidden = !on; },
+    showCamp(onRest) {
+      campHandler = onRest; q(".terra-camp").hidden = false; syncBackdrop();
+    },
+    campOpen() { return !q(".terra-camp").hidden; },
+    closeCamp() { q(".terra-camp").hidden = true; syncBackdrop(); },
+    showSpeciesCard(d) {
+      const el = q(".terra-species-card");
+      q(".terra-species-body").innerHTML =
+        `<h2>${d.name}</h2><p class="terra-panel-sub">${d.now}</p>
+         <div class="terra-species-grid">
+           <div><b>Size</b><span>${d.size}</span></div>
+           <div><b>Diet</b><span>${d.diet}</span></div>
+           <div><b>Group</b><span>${d.group}</span></div>
+           <div><b>Temperament</b><span>${d.temperament}</span></div>
+         </div>
+         <p><b>What the fossils say:</b> ${d.evidence}</p>
+         <p><b>Our inference:</b> ${d.inference}</p>
+         <p class="terra-panel-sub">Tap ✕ Close to keep exploring. Sketch or photograph it to fill your field guide.</p>`;
+      el.hidden = false;
+    },
+    closeSpeciesCard() { q(".terra-species-card").hidden = true; },
+    speciesCardOpen() { return !q(".terra-species-card").hidden; },
+    setBinoculars(on, label) { q(".terra-binoc").hidden = !on;
+      if (label) q(".terra-binoc-level").textContent = label; },
+    setBinocZoom(label) { q(".terra-binoc-level").textContent = label; },
+    onBinocZoom(fn) { binocZoomHandler = fn; },
+    setCameraView(on, label) { q(".terra-camera-view").hidden = !on;
+      if (label) q(".terra-cam-level").textContent = label; },
+    setCamZoom(label) { q(".terra-cam-level").textContent = label; },
+    onCamZoom(fn) { camZoomHandler = fn; },
     setLamp(on) { const b = q(".terra-lamp"); b.classList.toggle("on", !!on);
       b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = on ? "Lamp on — tap to turn off" : "Lamp"; },
   };
   root.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.blur(); }); // Space must jump, not re-press focused button
   q(".terra-inv-btn").addEventListener("click", () => hud.toggleInventory());
   q(".terra-help-btn").addEventListener("click", () => hud.showControls());
+  q(".terra-cam-in").addEventListener("click", () => camZoomHandler && camZoomHandler(1));
+  q(".terra-cam-out").addEventListener("click", () => camZoomHandler && camZoomHandler(-1));
+  q(".terra-binoc-in").addEventListener("click", () => binocZoomHandler && binocZoomHandler(1));
+  q(".terra-binoc-out").addEventListener("click", () => binocZoomHandler && binocZoomHandler(-1));
   q(".terra-map-btn").addEventListener("click", () => mapHandler ? mapHandler() : hud.setMapOpen(!hud.mapOpen()));
-  q(".terra-mute-btn").addEventListener("click", () => {
-    const m = muteHandler ? muteHandler() : false;
-    q(".terra-mute-btn").textContent = m ? "🔇" : "🔊";
-    q(".terra-mute-btn").setAttribute("aria-pressed", m ? "true" : "false");
-  });
+  const onSoundTap = async () => {
+    const r = muteHandler ? await muteHandler() : null;
+    if (r && typeof r === "object") hud.setAudioState(r.state, r.muted);
+  };
+  q(".terra-mute-btn").addEventListener("click", onSoundTap);
+  q(".terra-audio-banner").addEventListener("click", onSoundTap);
 
   // --- Full screen (Dec 28 playtest: browser chrome eats landscape height) ---
   // Desktop/Android: Fullscreen API + landscape lock. iPhone Safari has no
@@ -436,7 +541,7 @@ export function createHud(root) {
     if (!autohide) return;
     idleTimer = setTimeout(() => {
       const busy = [".terra-controls", ".terra-map", ".terra-inventory", ".terra-journal",
-        ".terra-customizer", ".terra-tip", ".terra-install"]
+        ".terra-customizer", ".terra-tip", ".terra-install", ".terra-audio-banner"]
         .some(sel => !q(sel).hidden);
       if (!busy) root.classList.add("terra-hud-idle");
       else wakeHud();

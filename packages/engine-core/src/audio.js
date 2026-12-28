@@ -1,20 +1,46 @@
-// Procedural Web Audio soundscape — no audio files. Starts on first
-// user tap/key (Safari autoplay policy), mute persisted.
+// Procedural Web Audio soundscape — no audio files. Safari/PWA policy:
+// creation/resume must happen inside a user gesture, and the context can
+// later be suspended/interrupted, so start() is retryable on every tap
+// until state is "running" (never a one-chance unlock). Mute persisted.
 // Dinosaur vocalization is inference: living archosaurs (birds,
 // crocodylians) use closed-mouth low-frequency booms; hadrosaur
 // crest resonance and rex infrasonic rumble are labelled guesses
 // in RESEARCH.md. Footsteps/wind/water/insects are generic nature.
 export class TerraAudio {
-  constructor() {
-    this.ctx = null; this.muted = false;
+  constructor(onState = null) {
+    this.ctx = null; this.muted = false; this.onState = onState;
     try { this.muted = localStorage.getItem("terra-muted") === "1"; } catch {}
     this.phase = "morning"; this.caveDark = 0; this._chirpT = 2;
   }
-  start() {
-    if (this.ctx) { this.ctx.resume?.(); return; }
+  get state() { return this.ctx?.state || "unavailable"; }
+  get running() { return this.state === "running"; }
+  _notify() { try { this.onState?.(this.state, this.muted); } catch {} }
+  // Call from any user gesture. Safe to call repeatedly: creates once,
+  // resumes whenever suspended/interrupted, resolves true only when the
+  // context is actually running so the UI banner can stay up until then.
+  async start() {
+    if (!this.ctx) this._create();
+    if (!this.ctx) { this._notify(); return false; }
+    if (this.ctx.state !== "running") {
+      try { await this.ctx.resume(); } catch {}
+    }
+    if (this.ctx.state === "running") this._unlockBlip();
+    this._notify();
+    return this.running;
+  }
+  _unlockBlip() {
+    // A near-silent buffer inside the gesture is the reliable iOS unlock.
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      src.connect(this.ctx.destination); src.start(0);
+    } catch {}
+  }
+  _create() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = this.ctx = new AC();
+    ctx.onstatechange = () => this._notify();
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.85;
     // Cave echo: generated impulse reverb, wet level by cave depth.
@@ -31,12 +57,14 @@ export class TerraAudio {
     const nd = nb.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     this.noiseBuf = nb;
-    this._wind(); this._water();
+    this._wind(); this._water(); this._rain();
+    this._notify();
   }
   setMuted(m) {
     this.muted = !!m;
     try { localStorage.setItem("terra-muted", m ? "1" : "0"); } catch {}
     if (this.master) this.master.gain.linearRampToValueAtTime(m ? 0 : 0.85, this.ctx.currentTime + 0.15);
+    this._notify();
   }
   _src(buf) { const s = this.ctx.createBufferSource(); s.buffer = buf; return s; }
   _out(pan = 0, verbAmt = 0.25) {
@@ -68,14 +96,22 @@ export class TerraAudio {
     src.connect(f).connect(g).connect(this.master); src.start();
     this.waterGain = g;
   }
+  _rain() {
+    const ctx = this.ctx, src = this._src(this.noiseBuf); src.loop = true; src.playbackRate.value = 1.35;
+    const f = ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 1500;
+    const g = ctx.createGain(); g.gain.value = 0;
+    src.connect(f).connect(g).connect(this.master); src.start();
+    this.rainGain = g;
+  }
   // Called ~1/sec by engine: phase ambience + water proximity + cave.
-  update({ phase, caveDark, waterNear }) {
+  update({ phase, caveDark, waterNear, rain }) {
     if (!this.ctx) return;
     this.phase = phase; this.caveDark = caveDark || 0;
     const t = this.ctx.currentTime;
     this.verbGain.gain.linearRampToValueAtTime(0.05 + this.caveDark * 0.85, t + 0.6);
     this.windGain.gain.linearRampToValueAtTime((phase === "night" ? 0.022 : 0.038) * (1 - this.caveDark * 0.8), t + 1);
     this.waterGain.gain.linearRampToValueAtTime(Math.min(0.09, waterNear || 0), t + 0.8);
+    if (this.rainGain) this.rainGain.gain.linearRampToValueAtTime((rain || 0) * 0.11 * (1 - this.caveDark * 0.85), t + 1.2);
     this._chirpT -= 1;
     if (this._chirpT <= 0 && this.caveDark < 0.4) {
       this._chirpT = 2 + Math.random() * 6;
@@ -150,7 +186,7 @@ export class TerraAudio {
   call(type, dist, pan, size = 4) {
     if (!this.ctx || this.muted || !type) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const vol = Math.min(0.85, (size * 14) / Math.max(18, dist)) * 0.55;
+    const vol = Math.min(0.85, Math.max(size * 14, 55) / Math.max(18, dist)) * 0.55; // small species audible up close
     if (vol < 0.008) return;
     const out = this._out(pan, 0.65);
     const tone = (f0, f1, dur, type2, v, delay = 0) => {
@@ -163,7 +199,25 @@ export class TerraAudio {
       o.connect(g).connect(out); o.start(t + delay); o.stop(t + delay + dur + 0.05);
       return o;
     };
-    if (type === "boom" || type === "groan") { // closed-mouth boom
+    // Distinct voices by anatomy/size (inference, RESEARCH.md):
+    // ceratopsian grunt, hadrosaur crest honk, rex infrasound,
+    // raptor hiss, small chirp/trill/bark, croc bellow, azhdarchid croak.
+    if (type === "grunt" || type === "softgrunt") { // ceratopsian/turtle: short nasal pulses
+      const f = type === "grunt" ? 92 : 140, v = type === "grunt" ? vol : vol * 0.5;
+      for (let i = 0; i < 3; i++) {
+        tone(f, f * 0.78, 0.32, "triangle", v, i * 0.42);
+        tone(f * 2.1, f * 1.7, 0.24, "sine", v * 0.4, i * 0.42);
+      }
+    } else if (type === "bark") { // pachycephalosaurus: sharp bark-chirp
+      tone(620, 380, 0.16, "square", vol * 0.28);
+      tone(740, 460, 0.14, "square", vol * 0.24, 0.22);
+    } else if (type === "croak") { // azhdarchid: dry bill-clatter croak
+      for (let i = 0; i < 4; i++) tone(240 - i * 25, 170 - i * 18, 0.13, "sawtooth", vol * 0.30, i * 0.19);
+    } else if (type === "bellow") { // borealosuchus: croc bellow
+      tone(52, 40, 1.5, "sine", vol);
+      tone(104, 82, 1.2, "triangle", vol * 0.45, 0.1);
+      tone(48, 38, 1.1, "sine", vol * 0.8, 1.7);
+    } else if (type === "boom" || type === "groan") { // closed-mouth boom
       const f = type === "boom" ? 58 : 74;
       tone(f, f * 0.72, 1.7, "sine", vol);
       tone(f * 2.02, f * 1.5, 1.4, "sine", vol * 0.35);

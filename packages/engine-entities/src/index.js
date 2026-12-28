@@ -101,8 +101,10 @@ function pickPatch(m, members, anchor, sp) {
 }
 // Steer toward a point: turn-rate limited, speed eases with distance and
 // with how aligned the body is (turn first, then walk). Returns distance.
+let _ctx = null; // stepGroup context (terrain/water) for moveToward
 function moveToward(m, members, tx, tz, maxSpeed, dt, sp, arriveR = 1.2, fleeing = false) {
   const dx = tx - m.pos.x, dz = tz - m.pos.z, dist = Math.hypot(dx, dz);
+  const px = m.pos.x, pz = m.pos.z;
   // Separation: steer away from neighbours that are too close (light boids).
   let sx = 0, sz = 0;
   const sepR = Math.max(1.6, (sp.len || 4) * 0.85);
@@ -112,8 +114,17 @@ function moveToward(m, members, tx, tz, maxSpeed, dt, sp, arriveR = 1.2, fleeing
     if (od > 0.01 && od < sepR) { const w = (sepR - od) / sepR; sx += ox / od * w; sz += oz / od * w; }
   }
   const gx = dist > 0.01 ? dx / dist : 0, gz = dist > 0.01 ? dz / dist : 0;
-  const desired = headingFor(gx + sx * 0.9, gz + sz * 0.9);
-  m.heading = turnToward(m.heading, desired, turnRateFor(sp, m.age, fleeing), dt);
+  // Separation must never steer a stationary animal in a circle: it only
+  // bends the path while the animal is genuinely walking somewhere.
+  const sepW = dist > arriveR * 1.6 ? 0.9 : 0;
+  const desired = headingFor(gx + sx * sepW, gz + sz * sepW);
+  // HARD INVARIANT (Akito, hc00010: still spinning at the river): heading
+  // turns in proportion to walking. At the target / barely moving, the
+  // body does not rotate at all — deliberate turns go through
+  // deliberateTurn() at a slow capped rate with stepping feet.
+  const walkK = clamp(dist / (arriveR * 3), 0, 1) * clamp(m.speed / 0.30, 0, 1);
+  if (dist > arriveR * 0.8)
+    m.heading = turnToward(m.heading, desired, turnRateFor(sp, m.age, fleeing) * walkK, dt);
   const align = Math.max(0, Math.cos(wrapAngle(desired - m.heading)));
   const targetSpeed = dist < arriveR ? 0
     : maxSpeed * clamp(dist / (arriveR * 4), 0.18, 1) * (0.25 + 0.75 * align);
@@ -122,7 +133,23 @@ function moveToward(m, members, tx, tz, maxSpeed, dt, sp, arriveR = 1.2, fleeing
   if (m.speed < 0.015 && targetSpeed === 0) m.speed = 0;
   m.pos.x += -Math.sin(m.heading) * m.speed * dt;
   m.pos.z += -Math.cos(m.heading) * m.speed * dt;
+  // Land animals do not swim: never step into deep water (wading edge ok).
+  const ter = _ctx?.terrain;
+  if (ter && !sp.aquatic && !sp.soar && !sp.flock &&
+      ter.heightAt(m.pos.x, m.pos.z) < ter.waterLevel - 0.35 &&
+      ter.heightAt(px, pz) >= ter.waterLevel - 0.35) {
+    m.pos.x = px; m.pos.z = pz; m.speed = 0;
+  }
   return dist;
+}
+// Slow deliberate turn (face threat / rival / water) with stepping feet.
+// This is the ONLY way a stationary animal's heading may change.
+function deliberateTurn(m, desired, dt, sp) {
+  const diff = Math.abs(wrapAngle(desired - m.heading));
+  m.turning = diff > 0.04 ? 1 : 0;
+  if (m.turning)
+    m.heading = turnToward(m.heading, desired,
+      Math.min(0.12, turnRateFor(sp, m.age) * 0.42), dt);
 }
 function standStill(m, dt) { // body frozen; only head/breathing move
   m.speed = Math.max(0, m.speed - 1.4 * dt);
@@ -146,6 +173,7 @@ const chewDur = (m, sp, behavior) =>
   + Math.min(6, (sp.len || 4) * 0.5); // big animals feed longer in one spot
 
 export function stepGroup(members, ctx) {
+  _ctx = ctx;
   const { dt, behavior, anchor, player, alarm, sp } = ctx;
   const anchorMoving = !!ctx.anchorMoving;
   let mode;
@@ -154,6 +182,7 @@ export function stepGroup(members, ctx) {
   else if (alarm > 0.45) mode = "alert";
   else if (behavior === "soar") mode = "soar";
   else if (anchorMoving || behavior === "move-to" || behavior === "patrol") mode = "travel";
+  else if (behavior === "drink" && !sp.aquatic) mode = "drink";
   else if (behavior === "rest" || behavior === "roost") mode = "rest";
   else mode = "feed";
   const baseSpeed = sp.speed || 1.4;
@@ -163,6 +192,8 @@ export function stepGroup(members, ctx) {
 
   members.forEach((m, idx) => {
     const b = m.brain; if (!b) return;
+    const prevHeading = m.heading, prevX = m.pos.x, prevZ = m.pos.z;
+    m.turning = 0;
     b.t += dt;
     // Micro idle: occasional head flick, decaying.
     b.flickT -= dt;
@@ -193,14 +224,12 @@ export function stepGroup(members, ctx) {
       if (pDist > 17) { b.state = "stalk";
         moveToward(m, members, player.x, player.z, baseSpeed * 0.55, dt, sp, 15); }
       else { b.state = "watch"; standStill(m, dt);
-        m.heading = turnToward(m.heading, headingFor(player.x - m.pos.x, player.z - m.pos.z),
-          turnRateFor(sp, m.age), dt); }
+        deliberateTurn(m, headingFor(player.x - m.pos.x, player.z - m.pos.z), dt, sp); }
       b.head = 0.15;
     } else if (mode === "alert") {
       if (m.age === "adult" || !mother) {
         standStill(m, dt);
-        m.heading = turnToward(m.heading, headingFor(player.x - m.pos.x, player.z - m.pos.z),
-          turnRateFor(sp, m.age) * 1.5, dt);
+        deliberateTurn(m, headingFor(player.x - m.pos.x, player.z - m.pos.z), dt, sp);
       } else { // young shelter by mother / group centre, then stand
         const tx = mother ? mother.pos.x + Math.cos(m.slot) * 3.5 : anchor.x;
         const tz = mother ? mother.pos.z + Math.sin(m.slot) * 3.5 : anchor.z;
@@ -224,14 +253,37 @@ export function stepGroup(members, ctx) {
         if (d < Math.max(1.6, (sp.len || 4) * 0.4)) standStill(m, dt);
       }
     } else if (mode === "rest") {
-      const home = mother && m.age !== "adult" ? mother.pos : anchor;
-      const tx = home.x + Math.sin(m.slot) * m.ring * 0.8;
-      const tz = home.z + Math.cos(m.slot) * m.ring * 0.8;
+      const young = mother && m.age !== "adult";
+      const home = young ? mother.pos : anchor;
+      const rr = young ? Math.min(3.2, m.ring * 0.5) : m.ring * 0.8; // young settle beside mother
+      const tx = home.x + Math.sin(m.slot) * rr;
+      const tz = home.z + Math.cos(m.slot) * rr;
       if (Math.hypot(tx - m.pos.x, tz - m.pos.z) > Math.max(4, (sp.len || 4) * 1.15))
         moveToward(m, members, tx, tz, baseSpeed * 0.5, dt, sp, 1.6);
       else standStill(m, dt);
       b.head = 0.28;
       if (b.t > b.dur) { b.t = 0; b.dur = 20 + b.rand() * 30; b.flick = 1; }
+    } else if (mode === "drink") {
+      // Drink = stop at the bank, head down, tiny movement only. No patch
+      // stepping, no socialising, no scanning rotation, no river spinning.
+      // Anchor is the bank point (engine); waterPoint is the water itself.
+      const wp = ctx.waterPoint || anchor;
+      const wdx = wp.x - anchor.x, wdz = wp.z - anchor.z, wd = Math.hypot(wdx, wdz) || 1;
+      const perpX = -wdz / wd, perpZ = wdx / wd;
+      const spacing = Math.max(2.2, (sp.len || 4) * 0.85);
+      const along = (idx - (members.length - 1) / 2) * spacing;
+      const back = m.age === "adult" ? 0 : spacing * 0.9; // young drink behind adults
+      const tx = anchor.x + perpX * along - (wdx / wd) * back;
+      const tz = anchor.z + perpZ * along - (wdz / wd) * back;
+      const d = Math.hypot(tx - m.pos.x, tz - m.pos.z);
+      if (d > Math.max(1.6, (sp.len || 4) * 0.35)) {
+        b.state = "to-water"; b.head = 0.15;
+        moveToward(m, members, tx, tz, baseSpeed * 0.6, dt, sp, 1.2);
+      } else {
+        standStill(m, dt); b.state = "drink";
+        deliberateTurn(m, headingFor(wp.x - m.pos.x, wp.z - m.pos.z), dt, sp);
+        b.head = m.turning ? 0.35 : 1; b.lookYaw = 0;
+      }
     } else { // feed: chew / scan / step / social — the heart of it
       if (b.state === "chew") {
         standStill(m, dt); b.head = (sp.predator || sp.aquatic) ? 0.12 : 1;
@@ -239,7 +291,7 @@ export function stepGroup(members, ctx) {
       } else if (b.state === "scan") {
         standStill(m, dt); b.head = 0;
         // Look around slowly; glance at a nearby player, then resume.
-        b.lookYaw = Math.sin(b.t * 0.55 + b.chewPhase) * 0.5;
+        b.lookYaw = Math.sin(b.t * 0.4 + b.chewPhase) * 0.34;
         if (pDist < 38 && alarm > 0.12)
           b.lookYaw = clamp(wrapAngle(headingFor(player.x - m.pos.x, player.z - m.pos.z) - m.heading), -0.65, 0.65);
         if (b.t > b.dur) {
@@ -273,16 +325,25 @@ export function stepGroup(members, ctx) {
         const tz = o.pos.z - Math.sin(o.heading) * side * (sp.len || 4) * 0.55;
         const d = moveToward(m, members, tx, tz, baseSpeed * 0.5, dt, sp, 1.2);
         if (d < 2.4) { standStill(m, dt); b.head = 0.45;
-          m.heading = turnToward(m.heading, headingFor(o.pos.x - m.pos.x, o.pos.z - m.pos.z),
-            turnRateFor(sp, m.age), dt); }
+          deliberateTurn(m, headingFor(o.pos.x - m.pos.x, o.pos.z - m.pos.z), dt, sp); }
         if (b.t > b.dur) enterFeed(m, members, anchor, sp, behavior);
       } else if (b.state === "display") { // stand tall, slow turn to face a rival
         standStill(m, dt); b.head = -0.15;
         const o = members[b.socialIdx];
-        if (o) m.heading = turnToward(m.heading, headingFor(o.pos.x - m.pos.x, o.pos.z - m.pos.z),
-          turnRateFor(sp, m.age) * 0.6, dt);
+        if (o) deliberateTurn(m, headingFor(o.pos.x - m.pos.x, o.pos.z - m.pos.z), dt, sp);
         if (b.t > 7) enterFeed(m, members, anchor, sp, behavior);
       } else enterFeed(m, members, anchor, sp, behavior);
+    }
+    // Invariant guard: a stationary animal's heading cannot rotate,
+    // except a slow deliberate turn (stepping). Enforced, not hoped for.
+    if (mode !== "soar") {
+      const moved = Math.hypot(m.pos.x - prevX, m.pos.z - prevZ) / Math.max(dt, 1e-4);
+      const dh = wrapAngle(m.heading - prevHeading);
+      if (moved < 0.12 && !m.turning) m.heading = prevHeading;
+      else {
+        const cap = (m.turning ? 0.13 : turnRateFor(sp, m.age, mode === "flee")) * dt;
+        if (Math.abs(dh) > cap) m.heading = prevHeading + Math.sign(dh) * cap;
+      }
     }
     m.state = b.state; m.headTarget = b.head; m.lookYaw = b.lookYaw; m.flick = b.flick;
   });

@@ -83,3 +83,79 @@ test("turnToward caps rotation rate for big animals", () => {
   assert.ok(Math.abs(h) <= turnRateFor(SP, "adult") + 0.01, `1s turn ${h.toFixed(2)} rad`);
   assert.ok(turnRateFor(SP, "adult") < 0.35, "8.5m animal turns slowly");
 });
+
+// --- hc00011: hard no-spin invariant, every species, every state ---
+const ROSTER = [
+  ["triceratops",8.5,1.35,{}],["torosaurus",8.8,1.3,{}],["leptoceratops",2,1.6,{flee:true}],
+  ["edmontosaurus",12,1.7,{flee:true}],["ankylosaurus",7.5,0.8,{}],
+  ["pachycephalosaurus",4.5,2,{flee:true}],["thescelosaurus",3.4,2.6,{flee:true}],
+  ["struthiomimus",4.2,3.4,{flee:true}],["anzu",3.5,2.2,{flee:true}],
+  ["tyrannosaurus",12,1.9,{predator:true}],["dakotaraptor",5.5,3,{predator:true}],
+  ["acheroraptor",2.3,3.2,{predator:true}],["quetzalcoatlus",6,2.4,{soar:true}],
+  ["borealosuchus",3.2,0.7,{aquatic:true}],["basilemys",1.5,0.35,{}],
+  ["alphadon",0.5,1.8,{flee:true}],["avisaurus",0.9,4.5,{flock:true}],
+  ["gar",1.2,1.2,{aquatic:true}],
+];
+function group(sp, n = 6) {
+  const ages = ["adult","adult","adult","juvenile","baby","baby"];
+  return ages.slice(0, n).map((age, i) => {
+    const ring = Math.max(2.2, Math.min(27, sp.len * 1.95)) * (age === "adult" ? 1 : age === "juvenile" ? 0.6 : 0.35);
+    const slot = i / n * Math.PI * 2;
+    return { age, slot, ring, motherIdx: age === "adult" ? -1 : i % 3,
+      pos: { x: Math.sin(slot) * ring, z: Math.cos(slot) * ring },
+      heading: i * 1.1, speed: 0, brain: createBrain(i + 11, age) };
+  });
+}
+test("invariant: stationary animals never rotate (all species x states)", () => {
+  const dt = 1 / 30;
+  for (const [id, len, speed, extra] of ROSTER) {
+    const sp = { len, speed, ...extra };
+    for (const behavior of ["graze", "drink", "rest", "move-to"]) {
+      const m = group(sp);
+      for (let t = 0; t < 90; t += dt) {
+        const prev = m.map(x => ({ h: x.heading, x: x.pos.x, z: x.pos.z }));
+        // Player circles close by: worst case for alert/display turning.
+        const player = { x: Math.cos(t * 0.5) * 14, z: Math.sin(t * 0.5) * 14 };
+        stepGroup(m, { dt, behavior, anchor: { x: 0, z: 0 }, anchorMoving: behavior === "move-to" && t < 20,
+          player, alarm: t > 30 && t < 60 ? 0.6 : 0, sp,
+          waterPoint: { x: 30, z: 0 },
+          terrain: { heightAt: (x) => x > 18 ? 0 : 6, waterLevel: 2.2 } });
+        m.forEach((x, i) => {
+          const moved = Math.hypot(x.pos.x - prev[i].x, x.pos.z - prev[i].z) / dt;
+          const dh = Math.abs(wrapAngle(x.heading - prev[i].h));
+          if (moved < 0.06 && !x.turning)
+            assert.equal(dh, 0, `${id}/${behavior} rotated in place dh=${dh} t=${t.toFixed(1)}`);
+          if (x.turning)
+            assert.ok(dh <= 0.17 * dt + 1e-9, `${id}/${behavior} deliberate turn too fast ${dh / dt} rad/s`);
+          if (!sp.aquatic && !sp.soar && !sp.flock)
+            assert.ok(x.pos.x <= 18.01 || prev[i].x > 18, `${id}/${behavior} entered deep water x=${x.pos.x}`);
+        });
+      }
+    }
+  }
+});
+test("drink: herd stops at bank, heads down, headings frozen; evening rest on land", () => {
+  const dt = 1 / 30, sp = { len: 12, speed: 1.7, flee: true }; // Edmontosaurus
+  const m = group(sp, 6); m.forEach(x => x.pos.x -= 12); // start on land, west of bank
+  const terrain = { heightAt: (x) => x > 18 ? 0 : 6, waterLevel: 2.2 };
+  // Noon drink at bank anchor (12,0), water at (30,0); then dusk move-to rest (-60,40).
+  let lastHead = null, drinkStill = 0, drinkFrames = 0;
+  for (let t = 0; t < 240; t += dt) {
+    const phase = t < 120 ? "drink" : t < 180 ? "move-to" : "rest";
+    const anchor = phase === "drink" ? { x: 12, z: 0 } : { x: -60, z: 40 };
+    stepGroup(m, { dt, behavior: phase, anchor, anchorMoving: phase === "move-to",
+      player: { x: 300, z: 300 }, alarm: 0, sp, waterPoint: { x: 30, z: 0 }, terrain });
+    if (t > 90 && t < 120) { // settled drinking window
+      drinkFrames++;
+      if (m.every(x => x.speed < 0.05 && x.state === "drink" && x.headTarget === 1)) drinkStill++;
+      const hs = m.map(x => x.heading);
+      if (lastHead) hs.forEach((h, i) =>
+        assert.ok(Math.abs(wrapAngle(h - lastHead[i])) < 0.001, "heading moved while drinking"));
+      lastHead = hs;
+    }
+    for (const x of m) assert.ok(x.pos.x <= 18.01, `in deep water x=${x.pos.x} t=${t}`);
+  }
+  assert.ok(drinkStill / drinkFrames > 0.9, `settled drinking ${(drinkStill / drinkFrames * 100).toFixed(0)}%`);
+  const cx = m.reduce((a, x) => a + x.pos.x, 0) / m.length;
+  assert.ok(cx < -25, `evening rest reached land anchor, centroid x=${cx.toFixed(0)}`);
+});

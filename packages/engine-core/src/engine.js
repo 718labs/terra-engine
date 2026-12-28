@@ -77,26 +77,66 @@ export const DEFAULT_APPEARANCE = { body:"male", skin:"#c98a5e", hairStyle:"cap"
 // call: boom=closed-mouth low-frequency (inference from living
 // archosaurs), honk, chirp, rumble, hiss, trill.
 export const SPECIES = {
-  triceratops: { name:"Triceratops", plan:"quad", len:8.5, h:2.9, color:0x77694f, accent:0x86754f, feature:"frill", speed:1.35, alarm:20, call:"boom", note:"Low browser; beak crops, dental batteries shear. Horns/frill: display and rival contests first, defense second." },
-  torosaurus: { name:"Torosaurus", plan:"quad", len:8.8, h:2.9, color:0x6e6250, accent:0x7d6c52, feature:"frill-long", speed:1.3, alarm:20, call:"boom", note:"Rare, huge fenestrated frill. Whether it is its own genus or an old Triceratops is still argued — our journal says so." },
-  leptoceratops: { name:"Leptoceratops", plan:"quad", len:2.0, h:0.9, color:0x8a7a5c, accent:0x9a8a6c, feature:"frill-small", speed:1.6, alarm:14, call:"chirp", note:"Small hornless ceratopsian, ~2 m; probably browsed low and bolted for cover." },
-  edmontosaurus: { name:"Edmontosaurus", plan:"quad", len:12, h:3.4, color:0x7a6a4a, accent:0x5f7a52, feature:"duckbill", speed:1.7, alarm:26, flee:true, call:"honk", note:"Enormous duck-billed hadrosaur, among the commonest Hell Creek herbivores; likely herds/family groups. Healed T. rex bite on a tail proves it was hunted alive." },
-  ankylosaurus: { name:"Ankylosaurus", plan:"quad", len:7.5, h:1.7, color:0x5d5a44, accent:0x4a4636, feature:"armor-club", speed:0.8, alarm:12, call:"groan", note:"Heavily armored low browser with a fused tail club; scant fossils, unhurried. Nearly impossible to startle." },
-  pachycephalosaurus: { name:"Pachycephalosaurus", plan:"biped", len:4.5, h:1.9, color:0x8a6a52, accent:0xd8cdb4, feature:"dome", speed:2.0, alarm:16, flee:true, call:"chirp", note:"Dome skull up to ~22 cm thick; combat injuries fit flank-butting/display more than head-on ramming." },
-  thescelosaurus: { name:"Thescelosaurus", plan:"biped", len:3.4, h:1.2, color:0x7d8b5a, accent:0xa8b07a, feature:"beak", speed:2.6, alarm:15, flee:true, call:"chirp", note:"Small beaked ornithopod, common in the record; quick, everywhere — the tutorial animal." },
-  struthiomimus: { name:"Struthiomimus", plan:"biped", len:4.2, h:2.0, color:0x9a8a6c, accent:0x6e5a3a, feature:"ostrich", speed:3.4, alarm:24, flee:true, call:"trill", note:"Ostrich-mimic ornithomimid (S. sedens in Hell Creek); long legs, toothless beak, likely omnivore. Skittish flock." },
-  anzu: { name:"Anzu", plan:"biped", len:3.5, h:1.8, color:0x6e5a6e, accent:0xc9a44e, feature:"crest-beak", speed:2.2, alarm:16, flee:true, call:"trill", note:"Caenagnathid 'chicken from hell': crest, toothless beak, feathered arms (inference from relatives)." },
-  tyrannosaurus: { name:"Tyrannosaurus rex", plan:"theropod", len:12, h:3.8, color:0x6b5a44, accent:0x4a3d2c, feature:"rex", speed:1.9, alarm:30, predator:true, call:"rumble", note:"Solitary apex predator, bone-crushing jaws. Crepuscular patrols are inference; no roar — low closed-mouth rumble is the archosaur-consistent guess." },
-  dakotaraptor: { name:"Dakotaraptor", plan:"theropod", len:5.5, h:1.9, color:0x5a4a3a, accent:0x8a6a4a, feature:"raptor", speed:3.0, alarm:20, predator:true, call:"hiss", note:"Giant dromaeosaur, feathered (quill knobs on the arm). Pair hunting is inference." },
-  acheroraptor: { name:"Acheroraptor", plan:"theropod", len:2.3, h:0.9, color:0x7a5a3a, accent:0xc98a5e, feature:"raptor", speed:3.2, alarm:14, predator:true, nocturnal:true, call:"chirp", note:"Small velociraptorine, common teeth in Hell Creek; dusk/night hunter here is inference." },
-  quetzalcoatlus: { name:"Giant azhdarchid", plan:"pterosaur", len:6, h:3.2, color:0xb8a888, accent:0x9c4a38, feature:"wings", speed:2.4, alarm:22, soar:true, call:"groan", note:"Azhdarchid pterosaur, giraffe-tall on the ground, ~10 m wingspan. Hell Creek material is fragmentary; Quetzalcoatlus itself is Texan — labelled inference." },
-  borealosuchus: { name:"Borealosuchus", plan:"croc", len:3.2, h:0.6, color:0x4d5c3a, accent:0x3a4630, feature:"snout", speed:0.7, alarm:12, aquatic:true, call:"groan", note:"Common Hell Creek crocodylian; basking and ambush stillness, like living relatives." },
-  basilemys: { name:"Basilemys", plan:"turtle", len:1.5, h:0.6, color:0x6e6a4a, accent:0x8a7a52, feature:"shell", speed:0.35, alarm:8, call:"groan", note:"Thick-shelled terrestrial tortoise-like turtle, ~1.5 m; slow riverbank presence." },
-  alphadon: { name:"Alphadon", plan:"mammal", len:0.5, h:0.25, color:0x8a7a6a, accent:0xd8cdb4, feature:"ears", speed:1.8, alarm:10, flee:true, nocturnal:true, call:"chirp", note:"Opossum-like early mammal; nocturnal forest floor, findable after dark." },
-  avisaurus: { name:"Avisaurus", plan:"bird", len:0.9, h:0.5, color:0x44586e, accent:0xc9a44e, feature:"wings-small", speed:4.5, alarm:18, flock:true, call:"trill", note:"Early bird of the canopy; dawn chorus and dusk flocks are inference from living birds." },
-  gar: { name:"Gar", plan:"fish", len:1.2, h:0.3, color:0x5a6e52, accent:0xa8b07a, feature:"snout-fish", speed:1.2, alarm:6, aquatic:true, call:null, note:"Armored river fish; surface rolls and jumps at dusk." },
+  triceratops: { name:"Triceratops", plan:"quad", len:8.5, h:2.9, color:0x8a6f4d, accent:0xb56a3c, feature:"frill", speed:1.35, alarm:20, call:"boom", note:"Low browser; beak crops, dental batteries shear. Horns/frill: display and rival contests first, defense second." },
+  torosaurus: { name:"Torosaurus", plan:"quad", len:8.8, h:2.9, color:0x6f7a5e, accent:0xc2a15a, feature:"frill-long", speed:1.3, alarm:20, call:"boom", note:"Rare, huge fenestrated frill. Whether it is its own genus or an old Triceratops is still argued — our journal says so." },
+  leptoceratops: { name:"Leptoceratops", plan:"quad", len:2.0, h:0.9, color:0xa8895a, accent:0x7a9a5e, feature:"frill-small", speed:1.6, alarm:14, call:"chirp", note:"Small hornless ceratopsian, ~2 m; probably browsed low and bolted for cover." },
+  edmontosaurus: { name:"Edmontosaurus", plan:"quad", len:12, h:3.4, color:0x7a7a52, accent:0xd9c9a3, feature:"duckbill", speed:1.7, alarm:26, flee:true, call:"honk", note:"Enormous duck-billed hadrosaur, among the commonest Hell Creek herbivores; likely herds/family groups. Healed T. rex bite on a tail proves it was hunted alive." },
+  ankylosaurus: { name:"Ankylosaurus", plan:"quad", len:7.5, h:1.7, color:0x55503e, accent:0x8a7a52, feature:"armor-club", speed:0.8, alarm:12, call:"groan", note:"Heavily armored low browser with a fused tail club; scant fossils, unhurried. Nearly impossible to startle." },
+  pachycephalosaurus: { name:"Pachycephalosaurus", plan:"biped", len:4.5, h:1.9, color:0x9a6a48, accent:0xe8dcc0, feature:"dome", speed:2.0, alarm:16, flee:true, call:"chirp", note:"Dome skull up to ~22 cm thick; combat injuries fit flank-butting/display more than head-on ramming." },
+  thescelosaurus: { name:"Thescelosaurus", plan:"biped", len:3.4, h:1.2, color:0x6e8a4e, accent:0xd9c98a, feature:"beak", speed:2.6, alarm:15, flee:true, call:"chirp", note:"Small beaked ornithopod, common in the record; quick, everywhere — the tutorial animal." },
+  struthiomimus: { name:"Struthiomimus", plan:"biped", len:4.2, h:2.0, color:0xb09a72, accent:0x5e4a32, feature:"ostrich", speed:3.4, alarm:24, flee:true, call:"trill", note:"Ostrich-mimic ornithomimid (S. sedens in Hell Creek); long legs, toothless beak, likely omnivore. Skittish flock." },
+  anzu: { name:"Anzu", plan:"biped", len:3.5, h:1.8, color:0x5e4a6e, accent:0xd9a83c, feature:"crest-beak", speed:2.2, alarm:16, flee:true, call:"trill", note:"Caenagnathid 'chicken from hell': crest, toothless beak, feathered arms (inference from relatives)." },
+  tyrannosaurus: { name:"Tyrannosaurus rex", plan:"theropod", len:12, h:3.8, color:0x6e4f36, accent:0x3e2f22, feature:"rex", speed:1.9, alarm:30, predator:true, call:"rumble", note:"Solitary apex predator, bone-crushing jaws. Crepuscular patrols are inference; no roar — low closed-mouth rumble is the archosaur-consistent guess." },
+  dakotaraptor: { name:"Dakotaraptor", plan:"theropod", len:5.5, h:1.9, color:0x7a4a34, accent:0xd98a4e, feature:"raptor", speed:3.0, alarm:20, predator:true, call:"hiss", note:"Giant dromaeosaur, feathered (quill knobs on the arm). Pair hunting is inference." },
+  acheroraptor: { name:"Acheroraptor", plan:"theropod", len:2.3, h:0.9, color:0x8a5e3a, accent:0xe0b06a, feature:"raptor", speed:3.2, alarm:14, predator:true, nocturnal:true, call:"chirp", note:"Small velociraptorine, common teeth in Hell Creek; dusk/night hunter here is inference." },
+  quetzalcoatlus: { name:"Giant azhdarchid", plan:"pterosaur", len:6, h:3.2, color:0xc2b096, accent:0xa8432e, feature:"wings", speed:2.4, alarm:22, soar:true, call:"groan", note:"Azhdarchid pterosaur, giraffe-tall on the ground, ~10 m wingspan. Hell Creek material is fragmentary; Quetzalcoatlus itself is Texan — labelled inference." },
+  borealosuchus: { name:"Borealosuchus", plan:"croc", len:3.2, h:0.6, color:0x42543a, accent:0x2e3d2a, feature:"snout", speed:0.7, alarm:12, aquatic:true, call:"groan", note:"Common Hell Creek crocodylian; basking and ambush stillness, like living relatives." },
+  basilemys: { name:"Basilemys", plan:"turtle", len:1.5, h:0.6, color:0x6e6a42, accent:0xa8894e, feature:"shell", speed:0.35, alarm:8, call:"groan", note:"Thick-shelled terrestrial tortoise-like turtle, ~1.5 m; slow riverbank presence." },
+  alphadon: { name:"Alphadon", plan:"mammal", len:0.5, h:0.25, color:0x9a8a7a, accent:0xe8dcc8, feature:"ears", speed:1.8, alarm:10, flee:true, nocturnal:true, call:"chirp", note:"Opossum-like early mammal; nocturnal forest floor, findable after dark." },
+  avisaurus: { name:"Avisaurus", plan:"bird", len:0.9, h:0.5, color:0x3e5a7a, accent:0xe0a83c, feature:"wings-small", speed:4.5, alarm:18, flock:true, call:"trill", note:"Early bird of the canopy; dawn chorus and dusk flocks are inference from living birds." },
+  gar: { name:"Gar", plan:"fish", len:1.2, h:0.3, color:0x4e6e5e, accent:0xc2c98a, feature:"snout-fish", speed:1.2, alarm:6, aquatic:true, call:null, note:"Armored river fish; surface rolls and jumps at dusk." },
 };
 const AGE_SCALE = { adult: 1, juvenile: 0.55, baby: 0.3 };
+// Plain-language intent for the approach label ("Edmontosaurus — drinking").
+function behaviorWord(herd) {
+  const st = herd.members?.find(m => m.age === "adult")?.state || "";
+  if (herd.alarm > 0.45) return herd.sp?.predator ? "watching you" : "alert, facing you";
+  return { drink: "drinking at the bank", "to-water": "coming down to drink",
+    chew: herd.behavior === "drink" ? "drinking" : "grazing", scan: "looking around",
+    step: "moving to fresh grazing", rest: "resting", travel: "on the move",
+    patrol: "patrolling", watch: "watching", stalk: "stalking", play: "young at play",
+    nuzzle: "greeting each other", display: "displaying", soar: "soaring",
+    bask: "basking", forage: "foraging" }[st] ||
+    { graze: "grazing", drink: "drinking at the bank", rest: "resting",
+      "move-to": "heading to rest", patrol: "patrolling", soar: "soaring",
+      roost: "roosting", bask: "basking", forage: "foraging", nest: "near the nest" }[herd.behavior] ||
+    "going about its day";
+}
+// Per-species gait/rest character (stride Hz factor, leg swing, knee
+// lift, body sway/pitch/bob, head bob, rest settle). Ponderous giants,
+// high-stepping ostrich-mimic, lumbering ankylosaur, sprawling croc,
+// bounding mammal — motion is species data, like the models.
+const GAITS = {
+  _default:      { stride: 2.4, swing: 0.34, knee: 0.7, sway: 0.030, pitch: 0.012, bob: 0.020, headBob: 0.020, settle: 0.05 },
+  triceratops:   { stride: 1.9, swing: 0.30, knee: 0.55, sway: 0.034, pitch: 0.010, bob: 0.016, headBob: 0.016, settle: 0.07 },
+  torosaurus:    { stride: 1.85, swing: 0.29, knee: 0.52, sway: 0.034, pitch: 0.010, bob: 0.016, headBob: 0.015, settle: 0.07 },
+  leptoceratops: { stride: 3.4, swing: 0.42, knee: 0.85, sway: 0.026, pitch: 0.018, bob: 0.030, headBob: 0.030, settle: 0.04 },
+  edmontosaurus: { stride: 1.8, swing: 0.32, knee: 0.60, sway: 0.032, pitch: 0.011, bob: 0.018, headBob: 0.022, settle: 0.06 },
+  ankylosaurus:  { stride: 1.5, swing: 0.24, knee: 0.42, sway: 0.042, pitch: 0.008, bob: 0.010, headBob: 0.010, settle: 0.09 },
+  pachycephalosaurus: { stride: 2.9, swing: 0.40, knee: 0.85, sway: 0.024, pitch: 0.020, bob: 0.034, headBob: 0.028, settle: 0.04 },
+  thescelosaurus:{ stride: 3.6, swing: 0.46, knee: 0.95, sway: 0.022, pitch: 0.022, bob: 0.038, headBob: 0.032, settle: 0.035 },
+  struthiomimus: { stride: 3.1, swing: 0.52, knee: 1.15, sway: 0.020, pitch: 0.014, bob: 0.042, headBob: 0.045, settle: 0.04 },
+  anzu:          { stride: 2.8, swing: 0.42, knee: 0.95, sway: 0.026, pitch: 0.018, bob: 0.036, headBob: 0.055, settle: 0.04 },
+  tyrannosaurus: { stride: 1.7, swing: 0.36, knee: 0.62, sway: 0.030, pitch: 0.016, bob: 0.026, headBob: 0.014, settle: 0.05 },
+  dakotaraptor:  { stride: 2.7, swing: 0.44, knee: 0.95, sway: 0.024, pitch: 0.020, bob: 0.034, headBob: 0.026, settle: 0.04 },
+  acheroraptor:  { stride: 3.8, swing: 0.48, knee: 1.05, sway: 0.020, pitch: 0.024, bob: 0.036, headBob: 0.034, settle: 0.03 },
+  quetzalcoatlus:{ stride: 1.6, swing: 0.30, knee: 0.55, sway: 0.036, pitch: 0.012, bob: 0.018, headBob: 0.018, settle: 0.06 },
+  borealosuchus: { stride: 1.6, swing: 0.30, knee: 0.50, sway: 0.062, pitch: 0.006, bob: 0.006, headBob: 0.008, settle: 0.10 },
+  basilemys:     { stride: 1.8, swing: 0.26, knee: 0.45, sway: 0.040, pitch: 0.008, bob: 0.008, headBob: 0.020, settle: 0.08 },
+  alphadon:      { stride: 4.4, swing: 0.50, knee: 1.0, sway: 0.018, pitch: 0.045, bob: 0.050, headBob: 0.030, settle: 0.03 },
+  avisaurus:     { stride: 4.2, swing: 0.40, knee: 0.9, sway: 0.020, pitch: 0.030, bob: 0.045, headBob: 0.060, settle: 0.03 },
+  gar:           { stride: 2.2, swing: 0, knee: 0, sway: 0.05, pitch: 0.01, bob: 0.01, headBob: 0, settle: 0 },
+};
 
 export class Engine {
   constructor({ canvas, world, hud = null, saveSystem = null, params = {} }) {
@@ -130,7 +170,7 @@ export class Engine {
     this.scene.add(this.moon);
 
     this.lampOn = false; this.caveDark = 0; this.inCave = false;
-    this._buildSky(); this._buildTerrain(); this._buildWater(); this._buildVegetation(); this._buildHabitats(); this._buildCave(); this._buildPlayer(); this._initInventory(); this._buildFauna(); this._buildSmallLife();
+    this._buildSky(); this._buildTerrain(); this._buildWater(); this._buildVegetation(); this._buildHabitats(); this._buildCave(); this._buildPlayer(); this._initInventory(); this._buildFauna(); this._buildSmallLife(); this._buildFlowers();
     this._visited = new Set(); this._discovered = new Set(); this._mapOpen = false;
     this.audio = new TerraAudio();
     const startAudio = () => this.audio.start();
@@ -784,36 +824,66 @@ export class Engine {
   // Track sign: three-toed prints along each group's daily routes and
   // from spawn to the first graze ground. One instanced mesh.
   _buildTracks() {
+    // Species gait patterns: quadrupeds leave diagonal pairs, bipeds and
+    // theropods alternate three-toed prints, crocs sprawl wide, turtles
+    // drag. Stride, track width, and print size come from the species.
     const routes = [];
     if (this.world.spawn && this.herds[0])
-      routes.push([[this.world.spawn.x, this.world.spawn.z], this.herds[0].home.graze]);
+      routes.push({ a: [this.world.spawn.x, this.world.spawn.z], b: this.herds[0].home.graze, sp: this.herds[0].sp });
     for (const h of this.herds)
-      routes.push([h.home.graze, h.home.drink], [h.home.drink, h.home.nest], [h.home.nest, h.home.rest]);
+      for (const [a, b] of [[h.home.graze, h.home.drink], [h.home.drink, h.home.nest], [h.home.nest, h.home.rest]])
+        routes.push({ a, b, sp: h.sp });
     const pts = [];
-    for (const [[ax, az], [bx, bz]] of routes) {
-      if (ax == null || bx == null) continue;
-      const d = Math.hypot(bx - ax, bz - az), n = Math.floor(d / 4.2);
-      const px = -(bz - az) / (d || 1), pz = (bx - ax) / (d || 1);
+    for (const { a: [ax, az], b: [bx, bz], sp } of routes) {
+      if (ax == null || bx == null || !sp || sp.soar || sp.flock || sp.aquatic) continue;
+      const d = Math.hypot(bx - ax, bz - az);
+      const quad = ["quad", "croc", "turtle", "mammal"].includes(sp.plan);
+      const stride = Math.max(0.5, sp.len * (quad ? 0.42 : 0.62));
+      const width = Math.max(0.14, sp.len * (sp.plan === "croc" ? 0.16 : quad ? 0.085 : 0.045));
+      const print = Math.max(0.07, Math.min(0.62, sp.len * 0.045));
+      const n = Math.floor(d / stride);
+      const ux = (bx - ax) / (d || 1), uz = (bz - az) / (d || 1);
+      const px = -uz, pz = ux;
       for (let i = 1; i < n; i++) {
-        const t = i / n, side = i % 2 ? 0.55 : -0.55;
-        // Slight meander so the trail reads as animal, not ruler.
-        const wob = Math.sin(t * 9 + ax) * 3;
-        pts.push({ x: ax + (bx - ax) * t + px * (side + wob), z: az + (bz - az) * t + pz * (side + wob),
-          ry: Math.atan2(bx - ax, bz - az) });
+        const t = i / n, wob = Math.sin(t * 9 + ax) * 3;
+        const cx = ax + (bx - ax) * t + px * wob, cz = az + (bz - az) * t + pz * wob;
+        const ry = Math.atan2(bx - ax, bz - az);
+        if (quad) { // diagonal pair: FL+HR, then FR+HL, offset along travel
+          const ph = i % 2 ? 1 : -1;
+          pts.push({ x: cx + px * width * ph, z: cz + pz * width * ph, ry, s: print, toes: 0 });
+          pts.push({ x: cx - px * width * ph - ux * stride * 0.32,
+                     z: cz - pz * width * ph - uz * stride * 0.32, ry, s: print * 1.12, toes: 0 });
+        } else { // alternating three-toed prints, narrow trackway
+          const side = i % 2 ? width : -width;
+          pts.push({ x: cx + px * side, z: cz + pz * side, ry, s: print, toes: 3 });
+        }
       }
     }
     this._trackPts = pts;
     if (!pts.length) return;
-    const geo = new THREE.CircleGeometry(0.42, 9); geo.rotateX(-Math.PI / 2); geo.scale(0.85, 1, 1.25);
+    const geo = new THREE.CircleGeometry(0.5, 9); geo.rotateX(-Math.PI / 2); geo.scale(0.8, 1, 1.3);
     const inst = new THREE.InstancedMesh(geo,
-      new THREE.MeshBasicMaterial({ color: 0x2e2416, transparent: true, opacity: 0.5, depthWrite: false }),
-      pts.length);
-    const dummy = new THREE.Object3D();
-    pts.forEach((p, i) => {
-      dummy.position.set(p.x, this.heightfield.heightAt(p.x, p.z) + 0.07, p.z);
-      dummy.rotation.set(0, p.ry, 0); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
-    });
-    inst.renderOrder = 1; this.scene.add(inst);
+      new THREE.MeshBasicMaterial({ color: 0x2e2416, transparent: true, opacity: 0.48, depthWrite: false }),
+      pts.length * 3);
+    const dummy = new THREE.Object3D(); let idx = 0;
+    for (const p of pts) {
+      const y = this.heightfield.heightAt(p.x, p.z) + 0.07;
+      if (p.toes === 3) {
+        for (const [ox, oz, sc] of [[0, -0.55, 1], [-0.5, 0.05, 0.8], [0.5, 0.05, 0.8]]) {
+          const rx = ox * p.s * Math.cos(p.ry) + oz * p.s * Math.sin(p.ry);
+          const rz = -ox * p.s * Math.sin(p.ry) + oz * p.s * Math.cos(p.ry);
+          dummy.position.set(p.x + rx, y, p.z + rz);
+          dummy.rotation.set(0, p.ry + ox * 0.55, 0);
+          dummy.scale.set(p.s * sc * 0.55, 1, p.s * sc * 1.15);
+          dummy.updateMatrix(); inst.setMatrixAt(idx++, dummy.matrix);
+        }
+      } else {
+        dummy.position.set(p.x, y, p.z); dummy.rotation.set(0, p.ry, 0);
+        dummy.scale.set(p.s, 1, p.s); dummy.updateMatrix();
+        inst.setMatrixAt(idx++, dummy.matrix);
+      }
+    }
+    inst.count = idx; inst.renderOrder = 1; this.scene.add(inst);
   }
 
   // ---- Small life + sign (lean, instanced: ~8 draw calls total) ----
@@ -825,26 +895,32 @@ export class Engine {
     const anchors = lakes.map(l => ({ x: l.x, z: l.z, r: l.radius * 0.55 }));
     const wh = (this.world.pointsOfInterest || []).find(p => p.id === "watering-hole");
     if (wh) anchors.push({ x: wh.x, z: wh.z, r: 34 });
+    for (const poi of this.world.pointsOfInterest || [])
+      if (poi.pondRadius) anchors.push({ x: poi.x, z: poi.z, r: poi.pondRadius * 0.6 });
+    for (let z = -1200; z <= 1200; z += 240) // main river, incl. near spawn
+      anchors.push({ x: riverCenterX(z, this.world), z, r: 46 });
+    for (const c of this.world.creeks || [])
+      for (const pt of c.points) anchors.push({ x: pt[0], z: pt[1], r: 20 });
     this._sl = { anchors, t: 0, flush: null, flushCd: 0, prints: [], printIdx: 0, lastPrint: null };
     const dummy = new THREE.Object3D(); this._slDummy = dummy;
     const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, ...o });
     // Dragonflies: instanced bodies + wing planes, orbiting water anchors.
-    const N = 36;
+    const N = 72;
     this._sl.flies = Array.from({ length: N }, (_, i) => ({
-      a: anchors[i % anchors.length], ph: i * 2.399, rad: 4 + (i % 7) * 2.4, h: 0.7 + (i % 5) * 0.35, sp: 0.5 + (i % 4) * 0.17 }));
-    const bodyGeo = new THREE.ConeGeometry(0.05, 0.55, 5); bodyGeo.rotateX(Math.PI / 2);
+      a: anchors[i % anchors.length], ph: i * 2.399, rad: 3 + (i % 9) * 3.2, h: 0.8 + (i % 5) * 0.45, sp: 0.5 + (i % 4) * 0.17 }));
+    const bodyGeo = new THREE.ConeGeometry(0.09, 0.95, 6); bodyGeo.rotateX(Math.PI / 2);
     this._sl.flyBody = new THREE.InstancedMesh(bodyGeo, std(0x2e7f86), N);
-    const wingGeo = new THREE.PlaneGeometry(0.85, 0.16); wingGeo.rotateX(-Math.PI / 2);
+    const wingGeo = new THREE.PlaneGeometry(1.5, 0.30); wingGeo.rotateX(-Math.PI / 2);
     this._sl.flyWing = new THREE.InstancedMesh(wingGeo,
       new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }), N);
     // Basking turtles on logs at lake edges (static).
     const bask = [];
-    for (const l of lakes) for (let i = 0; i < 3; i++) {
+    for (const l of lakes) for (let i = 0; i < 5; i++) {
       const ang = i * 2.1 + l.x, x = l.x + Math.cos(ang) * l.radius * 0.82, z = l.z + Math.sin(ang) * l.radius * 0.82;
       bask.push({ x, z, ry: ang }); }
-    const logGeo = new THREE.CylinderGeometry(0.32, 0.38, 4.6, 7); logGeo.rotateZ(Math.PI / 2);
+    const logGeo = new THREE.CylinderGeometry(0.42, 0.5, 6.2, 8); logGeo.rotateZ(Math.PI / 2);
     const logs = new THREE.InstancedMesh(logGeo, std(0x6b4e33), bask.length);
-    const shellGeo = new THREE.SphereGeometry(0.42, 8, 6); shellGeo.scale(1, 0.45, 1.25);
+    const shellGeo = new THREE.SphereGeometry(0.62, 10, 7); shellGeo.scale(1, 0.48, 1.3);
     const shells = new THREE.InstancedMesh(shellGeo, std(0x5d6b3a), bask.length * 2);
     bask.forEach((b, i) => {
       const y = Math.max(this.heightfield.heightAt(b.x, b.z), this.world.waterLevel ?? 0) + 0.25;
@@ -858,15 +934,21 @@ export class Engine {
     });
     dummy.scale.setScalar(1);
     // Fish-rise ripples: expanding rings near water.
-    const ripGeo = new THREE.RingGeometry(0.42, 0.55, 18); ripGeo.rotateX(-Math.PI / 2);
+    const ripGeo = new THREE.RingGeometry(0.55, 0.85, 20); ripGeo.rotateX(-Math.PI / 2);
     this._sl.ripples = new THREE.InstancedMesh(ripGeo,
       new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.55, depthWrite: false }), 24);
     this._sl.rip = Array.from({ length: 24 }, () => ({ x: 0, z: 0, age: 99 }));
     this._sl.ripIdx = 0; this._sl.ripT = 0;
+    // Fish bodies at the surface (gar rolls) — visible, not just rings.
+    const fishGeo = new THREE.ConeGeometry(0.16, 1.15, 7); fishGeo.rotateX(Math.PI / 2); fishGeo.scale(0.55, 1, 1);
+    this._sl.fish = new THREE.InstancedMesh(fishGeo, std(0x4e6e5e), 24);
     // Flushing birds: one instanced flock that bursts up and resettles.
-    const birdGeo = new THREE.ConeGeometry(0.16, 0.62, 5); birdGeo.rotateX(-Math.PI / 2.4);
-    this._sl.birds = new THREE.InstancedMesh(birdGeo, std(0x8a6f4d), 22);
-    this._sl.birds.visible = false;
+    const birdGeo = new THREE.ConeGeometry(0.17, 0.72, 7); birdGeo.rotateX(-Math.PI / 2.2);
+    this._sl.birds = new THREE.InstancedMesh(birdGeo, std(0x6e5638), 26);
+    const bWingGeo = new THREE.PlaneGeometry(1.25, 0.34); bWingGeo.rotateX(-Math.PI / 2);
+    this._sl.birdWings = new THREE.InstancedMesh(bWingGeo,
+      new THREE.MeshStandardMaterial({ color: 0x8a6f4d, side: THREE.DoubleSide, roughness: 0.9 }), 26);
+    this._sl.birds.visible = this._sl.birdWings.visible = false;
     // Broken ferns along game trails: bent, darker fronds = recent sign.
     const pts = (this._trackPts || []).filter((_, i) => i % 13 === 0);
     const fernGeo = new THREE.ConeGeometry(0.85, 1.15, 6); fernGeo.translate(0, 0.5, 0);
@@ -878,12 +960,84 @@ export class Engine {
     });
     dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
     // Player footprints: fading pool (shrinks away over ~40 s).
-    const printGeo = new THREE.CircleGeometry(0.16, 8); printGeo.rotateX(-Math.PI / 2); printGeo.scale(0.8, 1, 1.5);
+    const printGeo = new THREE.CircleGeometry(0.105, 8); printGeo.rotateX(-Math.PI / 2); printGeo.scale(0.72, 1, 1.65);
     this._sl.printMesh = new THREE.InstancedMesh(printGeo,
       new THREE.MeshBasicMaterial({ color: 0x2e2416, transparent: true, opacity: 0.45, depthWrite: false }), 70);
     this._sl.printMesh.renderOrder = 1;
-    for (const m of [this._sl.flyBody, this._sl.flyWing, logs, shells, this._sl.ripples, this._sl.birds, ferns, this._sl.printMesh]) {
+    for (const m of [this._sl.flyBody, this._sl.flyWing, logs, shells, this._sl.ripples, this._sl.fish, this._sl.birds, this._sl.birdWings, ferns, this._sl.printMesh]) {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; this.scene.add(m);
+    }
+  }
+  // Period-correct flowers: Hell Creek angiosperms were already dominant
+  // (~90% of flora) — magnolia/laurel relatives, platanoids, water lilies
+  // (Nymphaeaceae) on ponds, flowering shrubs in clearings. No grass,
+  // no villages/cottages/humans besides the player. Instanced, 4 draws.
+  _buildFlowers() {
+    const dummy = new THREE.Object3D();
+    const std = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: false });
+    const wl = this.world.waterLevel ?? 2.2;
+    // Flowering shrubs in clearings + floodplain edges.
+    const shrubs = [], blossoms = [];
+    for (let i = 0; i < 2600 && shrubs.length < 340; i++) {
+      const x = (hash2(i, 7, 991) - 0.5) * 2700, z = (hash2(i, 13, 997) - 0.5) * 2700;
+      const h = this.heightfield.heightAt(x, z);
+      if (h < wl + 0.8 || h > 26) continue;
+      if (this.heightfield.forestDensityAt(x, z) > 0.62) continue; // clearings/edges
+      if (this.heightfield.waterDistAt(x, z) > 260 && hash2(i, 3, 983) > 0.35) continue;
+      shrubs.push([x, h, z, 0.7 + hash2(i, 5, 977) * 0.9]);
+      const nb = 3 + Math.floor(hash2(i, 11, 971) * 4);
+      for (let k = 0; k < nb; k++)
+        blossoms.push([x + (hash2(i * 7 + k, 1, 967) - 0.5) * 1.7, h + 0.75 + hash2(i + k, 2, 963) * 0.55,
+          z + (hash2(i * 7 + k, 4, 959) - 0.5) * 1.7, hash2(i + k, 6, 953)]);
+    }
+    const shrubMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), std(0x4a6e38), Math.max(1, shrubs.length));
+    shrubs.forEach(([x, h, z, sc], i) => {
+      dummy.position.set(x, h + 0.45 * sc, z); dummy.rotation.set(0, i * 2.4, 0);
+      dummy.scale.set(sc * 1.15, sc * 0.72, sc * 1.15); dummy.updateMatrix();
+      shrubMesh.setMatrixAt(i, dummy.matrix);
+    });
+    const blGeo = new THREE.SphereGeometry(0.17, 8, 6); blGeo.scale(1, 0.55, 1);
+    const blMesh = new THREE.InstancedMesh(blGeo,
+      new THREE.MeshStandardMaterial({ roughness: 0.75, flatShading: false }), Math.max(1, blossoms.length));
+    const cols = [new THREE.Color(0xf2e8d8), new THREE.Color(0xe8b8c8), new THREE.Color(0xf2d98a), new THREE.Color(0xd98ab0)];
+    blossoms.forEach(([x, y, z, t], i) => {
+      dummy.position.set(x, y, z); dummy.rotation.set(0.3, i * 1.7, 0.2);
+      const sc = 0.8 + t * 0.9; dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+      blMesh.setMatrixAt(i, dummy.matrix);
+      blMesh.setColorAt(i, cols[Math.floor(t * 4) % 4]);
+    });
+    // Water lilies: pads + white/pink blooms on ponds, lakes, slow river edges.
+    const pads = [];
+    const waterSpots = [];
+    for (const l of this.world.lakes || []) waterSpots.push([l.x, l.z, l.radius * 0.72]);
+    for (const poi of this.world.pointsOfInterest || [])
+      if (poi.pondRadius) waterSpots.push([poi.x, poi.z, poi.pondRadius * 0.8]);
+    for (let z = -1100; z <= 1100; z += 200) waterSpots.push([riverCenterX(z, this.world), z, 34]);
+    for (const [cx, cz, r] of waterSpots)
+      for (let i = 0; i < 26; i++) {
+        const a = hash2(i, cx | 0, 941) * Math.PI * 2, d = Math.sqrt(hash2(i, cz | 0, 937)) * r;
+        const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+        if (this.heightfield.heightAt(x, z) > wl - 0.15) continue;
+        pads.push([x, z, hash2(i, 9, 929)]);
+      }
+    const padGeo = new THREE.CircleGeometry(0.55, 10); padGeo.rotateX(-Math.PI / 2);
+    const padMesh = new THREE.InstancedMesh(padGeo, std(0x3e6e42), Math.max(1, pads.length));
+    const lilyMesh = new THREE.InstancedMesh(blGeo,
+      new THREE.MeshStandardMaterial({ roughness: 0.7 }), Math.max(1, Math.ceil(pads.length / 3)));
+    let li = 0;
+    pads.forEach(([x, z, t], i) => {
+      dummy.position.set(x, wl + 0.05, z); dummy.rotation.set(0, i * 2.1, 0);
+      const sc = 0.7 + t * 1.1; dummy.scale.set(sc, 1, sc); dummy.updateMatrix();
+      padMesh.setMatrixAt(i, dummy.matrix);
+      if (i % 3 === 0 && li < lilyMesh.count) {
+        dummy.position.set(x, wl + 0.22, z); dummy.scale.setScalar(1.15 + t);
+        dummy.updateMatrix(); lilyMesh.setMatrixAt(li, dummy.matrix);
+        lilyMesh.setColorAt(li, t > 0.5 ? cols[1] : cols[0]); li++;
+      }
+    });
+    lilyMesh.count = Math.max(1, li);
+    for (const m of [shrubMesh, blMesh, padMesh, lilyMesh]) {
+      m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; this.scene.add(m);
     }
   }
   _updateSmallLife(dt) {
@@ -907,7 +1061,7 @@ export class Engine {
     // Fish rising: ripples near the player when close to water.
     sl.ripT -= dt;
     if (day && nearWater && sl.ripT <= 0) {
-      sl.ripT = 0.7 + Math.random() * 1.6;
+      sl.ripT = 0.35 + Math.random() * 0.8;
       const a = sl.anchors.reduce((b, c) => Math.hypot(c.x - p.x, c.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? c : b, sl.anchors[0]);
       const r = sl.rip[sl.ripIdx++ % sl.rip.length];
       r.x = a.x + (Math.random() - 0.5) * a.r * 1.5; r.z = a.z + (Math.random() - 0.5) * a.r * 1.5; r.age = 0;
@@ -917,19 +1071,37 @@ export class Engine {
       dummy.position.set(r.x, (this.world.waterLevel ?? 0) + 0.06, r.z);
       dummy.rotation.set(0, 0, 0); dummy.scale.set(s, 1, s);
       dummy.updateMatrix(); sl.ripples.setMatrixAt(i, dummy.matrix);
+      const arc = r.age > 1.4 ? 0.001 : Math.sin(Math.min(1, r.age / 1.4) * Math.PI);
+      dummy.position.set(r.x, (this.world.waterLevel ?? 0) - 0.12 + arc * 0.34, r.z);
+      dummy.rotation.set(-0.5 + arc * 0.9, i * 2.4, 0); dummy.scale.setScalar(Math.max(0.001, arc));
+      dummy.updateMatrix(); sl.fish.setMatrixAt(i, dummy.matrix);
     });
+    sl.fish.instanceMatrix.needsUpdate = true;
     sl.ripples.instanceMatrix.needsUpdate = true; dummy.scale.setScalar(1);
-    // Birds flush: predator near a tree line, or player running close.
+    // Birds flush: individual boids, randomized — burst, spread, flap,
+    // fly far off, land elsewhere later. No identical circle animation.
     sl.flushCd -= dt;
     if (!sl.flush && day && sl.flushCd <= 0) {
       const pred = (this.herds || []).find(h => h.sp?.predator &&
         Math.hypot(h.center.x - p.x, h.center.z - p.z) < 150);
       const running = this.player.speed > 5.2;
       if (pred || running) {
-        const bx = pred ? (pred.center.x + p.x) / 2 : p.x + Math.sin(this.player.heading) * 26;
-        const bz = pred ? (pred.center.z + p.z) / 2 : p.z + Math.cos(this.player.heading) * 26;
-        sl.flush = { x: bx, z: bz, age: 0, pred: !!pred };
-        sl.birds.visible = true;
+        const bx = pred ? (pred.center.x + p.x) / 2 : p.x - Math.sin(this.player.heading) * 26;
+        const bz = pred ? (pred.center.z + p.z) / 2 : p.z - Math.cos(this.player.heading) * 26;
+        const away = Math.atan2(bx - p.x, bz - p.z) + (Math.random() - 0.5) * 1.1;
+        const landD = 240 + Math.random() * 220;
+        const lx = bx + Math.sin(away) * landD, lz = bz + Math.cos(away) * landD;
+        const gy = this.heightfield.heightAt(bx, bz);
+        sl.flush = { age: 0, birds: Array.from({ length: 26 }, (_, i) => {
+          const a = Math.random() * Math.PI * 2, r = Math.random() * 7;
+          return { x: bx + Math.cos(a) * r, y: gy + 1.5 + Math.random() * 4, z: bz + Math.sin(a) * r,
+            vx: (Math.random() - 0.5) * 3, vy: 1.5 + Math.random() * 2.5, vz: (Math.random() - 0.5) * 3,
+            delay: Math.random() * 0.55, flapHz: 7 + Math.random() * 5, ph: Math.random() * 9,
+            sc: 0.8 + Math.random() * 0.55, cruise: 11 + Math.random() * 6,
+            lx: lx + (Math.random() - 0.5) * 46, lz: lz + (Math.random() - 0.5) * 46,
+            wob: 0.6 + Math.random() * 1.4 };
+        }) };
+        sl.birds.visible = sl.birdWings.visible = true;
         if (pred && this._verbMsgT <= 0) {
           this._verbMsg = "Birds burst from the trees — something big is moving nearby";
           this._verbMsgT = 5;
@@ -937,25 +1109,55 @@ export class Engine {
       }
     }
     if (sl.flush) {
-      sl.flush.age += dt; const a = sl.flush.age;
-      for (let i = 0; i < 22; i++) {
-        const ph = i * 2.399, spread = 2 + a * 7;
-        dummy.position.set(
-          sl.flush.x + Math.cos(ph) * spread + a * 6,
-          this.heightfield.heightAt(sl.flush.x, sl.flush.z) + 3 + Math.sin(Math.min(1, a / 1.4) * Math.PI * 0.5) * 13 + Math.sin(sl.t * 9 + ph) * 0.5,
-          sl.flush.z + Math.sin(ph) * spread);
-        dummy.rotation.set(0, ph + a, Math.sin(sl.t * 14 + ph) * 0.5); dummy.scale.setScalar(1);
+      sl.flush.age += dt; const B = sl.flush.birds;
+      let alive = 0;
+      B.forEach((b, i) => {
+        if (sl.flush.age < b.delay) { dummy.scale.setScalar(0.001); dummy.position.set(b.x, -60, b.z); }
+        else {
+          alive++;
+          // Boids: separation + alignment + cohesion, each bird its own.
+          let sx = 0, sy = 0, sz = 0, ax = 0, ay = 0, az = 0, cx = 0, cy = 0, cz = 0, n = 0;
+          for (const o of B) { if (o === b) continue;
+            const dx = b.x - o.x, dy = b.y - o.y, dz = b.z - o.z, d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 < 30) { n++; ax += o.vx; ay += o.vy; az += o.vz; cx += o.x; cy += o.y; cz += o.z;
+              if (d2 < 6.5 && d2 > 0.01) { const w = 1 / d2; sx += dx * w; sy += dy * w; sz += dz * w; } } }
+          const dl = Math.hypot(b.lx - b.x, b.lz - b.z);
+          const groundY = this.heightfield.heightAt(b.x, b.z);
+          const targetY = dl > 70 ? groundY + 16 + b.wob * 5 : this.heightfield.heightAt(b.lx, b.lz) + 2;
+          let gx = (b.lx - b.x) / Math.max(1, dl) * b.cruise, gz = (b.lz - b.z) / Math.max(1, dl) * b.cruise;
+          let gy2 = Math.max(-3.2, Math.min(4.2, (targetY - b.y) * 0.35));
+          if (n) { gx += (ax / n - b.vx) * 0.35 + (cx / n - b.x) * 0.05;
+                   gy2 += (ay / n - b.vy) * 0.3 + (cy / n - b.y) * 0.05;
+                   gz += (az / n - b.vz) * 0.35 + (cz / n - b.z) * 0.05; }
+          b.vx += (gx - b.vx) * Math.min(1, dt * 0.9) + sx * dt * 14;
+          b.vy += (gy2 - b.vy) * Math.min(1, dt * 1.4) + sy * dt * 10
+            + Math.sin(sl.t * b.wob * 2.1 + b.ph) * dt * 1.6;
+          b.vz += (gz - b.vz) * Math.min(1, dt * 0.9) + sz * dt * 14;
+          b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+          const fade = dl < 14 ? Math.max(0.001, dl / 14) : 1; // settle out of sight
+          dummy.position.set(b.x, b.y, b.z);
+          dummy.rotation.set(Math.max(-0.5, Math.min(0.5, -b.vy * 0.09)),
+            Math.atan2(-b.vx, -b.vz), Math.sin(sl.t * b.flapHz + b.ph) * 0.38);
+          dummy.scale.setScalar(b.sc * fade);
+        }
         dummy.updateMatrix(); sl.birds.setMatrixAt(i, dummy.matrix);
-      }
+        const flap = 0.25 + Math.abs(Math.sin(sl.t * b.flapHz * 1.6 + b.ph)) * 0.95;
+        dummy.scale.x *= flap; dummy.updateMatrix(); sl.birdWings.setMatrixAt(i, dummy.matrix);
+      });
       sl.birds.instanceMatrix.needsUpdate = true;
-      if (a > 4.2) { sl.flush = null; sl.birds.visible = false; sl.flushCd = 45; }
+      sl.birdWings.instanceMatrix.needsUpdate = true;
+      const done = sl.flush.age > 34 || B.every(b => Math.hypot(b.lx - b.x, b.lz - b.z) < 13);
+      if (done) { sl.flush = null; sl.birds.visible = sl.birdWings.visible = false; sl.flushCd = 40 + Math.random() * 50; }
     }
     // Player footprints, fading.
     const speed = this.player.speed || 0;
     if (speed > 0.6 && this.player.grounded && this.player.water === "dry") {
-      if (!sl.lastPrint || Math.hypot(p.x - sl.lastPrint.x, p.z - sl.lastPrint.z) > 0.85) {
+      if (!sl.lastPrint || Math.hypot(p.x - sl.lastPrint.x, p.z - sl.lastPrint.z) > 0.72) {
         sl.lastPrint = { x: p.x, z: p.z };
-        sl.prints[sl.printIdx++ % 70] = { x: p.x, z: p.z, ry: this.player.heading, age: 0 };
+        const side = (sl.printIdx % 2 ? 1 : -1) * 0.115; // alternating left/right
+        const fx = -Math.sin(this.player.heading), fz = -Math.cos(this.player.heading);
+        sl.prints[sl.printIdx++ % 70] = { x: p.x - fz * side, z: p.z + fx * side,
+          ry: this.player.heading + (side > 0 ? 0.06 : -0.06), age: 0 };
       }
     }
     for (let i = 0; i < 70; i++) {
@@ -972,129 +1174,240 @@ export class Engine {
   }
   // Parametric low-poly animal: body plan + signature feature.
   // Front is local -Z (same convention as Triceratops model).
+  // Anatomy rules (Dec 28 playtest: detached legs/necks, duck-bills
+  // "huge and weird"): every limb/neck/tail is a tapered segment drawn
+  // BETWEEN two joints, so parts cannot detach; torso size comes from
+  // height, not total length (length includes head + tail); feet land
+  // exactly on y=0; babies get bigger heads / shorter necks, not just
+  // a shrunken adult. Smooth shading + tapered forms, fewer boxes.
   _animalModel(speciesId, age, seed) {
     const sp = SPECIES[speciesId], sc = (AGE_SCALE[age] || 1);
-    const L = sp.len * sc, H = sp.h * sc;
+    const L = sp.len * sc, H = sp.h * sc, F = sp.feature, plan = sp.plan;
+    const baby = age === "baby", juv = age === "juvenile";
+    const headK = baby ? 1.38 : juv ? 1.16 : 1;      // young: bigger head
+    const neckK = baby ? 0.72 : juv ? 0.88 : 1;      // young: shorter neck
     const g = new THREE.Group();
-    const M = (c, r = 0.95) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
-    const hide = M(sp.color), dark = M(new THREE.Color(sp.color).multiplyScalar(0.72).getHex()),
-      accent = M(sp.accent), bone = M(0xd8cdb4, 0.6);
+    const M = (c, r = 0.92) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: false });
+    const hide = M(sp.color), dark = M(new THREE.Color(sp.color).multiplyScalar(0.7).getHex()),
+      accent = M(sp.accent), bone = M(0xd8cdb4, 0.55), eyeM = M(0x1c1712, 0.35);
     const add = (parent, geo, mat, x, y, z, sx=1, sy=1, sz=1) => {
       const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
       m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m;
     };
-    const body = new THREE.Group(); body.position.y = H * 0.72; g.add(body);
-    const biped = ["biped","theropod","bird","mammal"].includes(sp.plan);
-    const tilt = biped ? -0.5 : 0;
-    const torso = add(body, new THREE.SphereGeometry(L * 0.20, 12, 9), hide, 0, 0, L * 0.05, 0.82, 0.9, 1.7);
-    torso.rotation.x = tilt * 0.4;
-    add(body, new THREE.SphereGeometry(L * 0.16, 10, 8), dark, 0, -H * 0.16, L * 0.10, 0.8, 0.75, 1.5); // belly
-    // Tail: 2 tapering segments (club/sickle/fish fin variants)
-    const tail = new THREE.Group(); tail.position.set(0, H * 0.08, L * 0.36); body.add(tail);
-    let tp = tail;
-    for (let i = 0; i < 2; i++) {
-      const seg = new THREE.Group(); seg.position.z = i ? L * 0.22 : 0; tp.add(seg);
-      const m = add(seg, new THREE.CylinderGeometry(L * (0.055 - i * 0.02), L * (0.035 - i * 0.014), L * 0.26, 7),
-        hide, 0, -L * 0.02 * i, L * 0.13);
-      m.rotation.x = Math.PI / 2.1; tp = seg;
-    }
-    if (sp.feature === "armor-club")
-      add(tp, new THREE.SphereGeometry(L * 0.085, 9, 7), dark, 0, 0, L * 0.30, 1.15, 0.85, 1.3);
-    if (sp.feature === "snout-fish")
-      add(tp, new THREE.ConeGeometry(L * 0.11, L * 0.22, 6), accent, 0, 0, L * 0.34).rotation.x = Math.PI / 2;
-    // Legs
-    const legs = [];
-    const legAt = (lx, lz, thick) => {
-      const hip = new THREE.Group(); hip.position.set(lx, H * 0.62, lz); g.add(hip);
-      add(hip, new THREE.CylinderGeometry(thick, thick * 0.72, H * 0.42, 7), hide, 0, -H * 0.20, 0);
-      const knee = new THREE.Group(); knee.position.y = -H * 0.40; hip.add(knee);
-      add(knee, new THREE.CylinderGeometry(thick * 0.66, thick * 0.5, H * 0.34, 7), dark, 0, -H * 0.16, 0);
-      add(knee, new THREE.BoxGeometry(thick * 1.5, H * 0.07, L * 0.09), dark, 0, -H * 0.34, -L * 0.025);
-      legs.push({ hip, knee });
+    const ell = (parent, rx, ry, rz, mat, x, y, z) =>
+      add(parent, new THREE.SphereGeometry(1, 16, 12), mat, x, y, z, rx, ry, rz);
+    // Tapered segment between two joints — the anti-detachment primitive.
+    const seg = (parent, ax, ay, az, bx, by, bz, r1, r2, mat) => {
+      const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz);
+      const d = b.clone().sub(a), len = Math.max(0.001, d.length());
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, len, 10), mat);
+      m.position.copy(a).addScaledVector(d, 0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      m.castShadow = true; parent.add(m); return m;
     };
-    if (sp.plan === "quad" || sp.plan === "turtle" || sp.plan === "croc") {
-      const w = L * (sp.plan === "croc" ? 0.16 : 0.13), th = Math.max(0.05, L * 0.045);
-      legAt(-w, -L * 0.24, th); legAt(w, -L * 0.24, th); legAt(-w, L * 0.26, th * 1.15); legAt(w, L * 0.26, th * 1.15);
-    } else if (sp.plan !== "fish") {
-      const th = Math.max(0.04, L * 0.05);
-      legAt(-L * 0.09, L * 0.08, th); legAt(L * 0.09, L * 0.08, th);
+    const cone = (parent, r, len, mat, x, y, z, rx=0, rz=0) => {
+      const m = add(parent, new THREE.ConeGeometry(r, len, 9), mat, x, y, z);
+      m.rotation.x = rx; m.rotation.z = rz; return m;
+    };
+
+    // --- Torso proportions by plan (research silhouettes, RESEARCH.md) ---
+    const P = {
+      quad:      { torso: 0.44, r: 0.33, bodyY: 0.60, wide: 0.84 },
+      biped:     { torso: 0.37, r: 0.27, bodyY: 0.57, wide: 0.78 },
+      theropod:  { torso: 0.38, r: 0.28, bodyY: 0.56, wide: 0.80 },
+      pterosaur: { torso: 0.30, r: 0.17, bodyY: 0.50, wide: 0.80 },
+      croc:      { torso: 0.52, r: 0.40, bodyY: 0.55, wide: 1.05 },
+      turtle:    { torso: 0.62, r: 0.48, bodyY: 0.52, wide: 1.02 },
+      mammal:    { torso: 0.52, r: 0.34, bodyY: 0.58, wide: 0.80 },
+      bird:      { torso: 0.52, r: 0.36, bodyY: 0.56, wide: 0.78 },
+      fish:      { torso: 0.60, r: 0.46, bodyY: 0.10, wide: 0.55 },
+    }[plan] || { torso: 0.44, r: 0.32, bodyY: 0.58, wide: 0.82 };
+    if (F === "armor-club") { P.torso = 0.50; P.wide = 1.22; P.bodyY = 0.55; }
+    if (F === "duckbill") { P.torso = 0.42; P.r = 0.34; }
+    const torsoLen = L * P.torso;
+    const R = H * P.r * (baby ? 1.1 : 1);
+    const bodyY = plan === "fish" ? H * 0.35 : H * P.bodyY;
+    const body = new THREE.Group(); body.position.y = bodyY; g.add(body);
+    const biped = ["biped", "theropod"].includes(plan);
+    const torso = ell(body, R * P.wide, R, torsoLen / 2, hide, 0, 0, 0);
+    if (biped) torso.rotation.x = 0.16; // chest up, hips back (horizontal dinosaur)
+    ell(body, R * P.wide * 0.88, R * 0.82, torsoLen * 0.40, dark, 0, -R * 0.38, torsoLen * 0.04); // belly
+    if (plan !== "turtle") { // dorsal stripe + flank band: pattern reads at distance
+      ell(body, R * P.wide * 0.52, R * 0.55, torsoLen * 0.46, accent, 0, R * 0.72, torsoLen * 0.02);
+      ell(body, R * P.wide * 1.01, R * 0.30, torsoLen * 0.44, dark, 0, R * 0.28, torsoLen * 0.02);
     }
-    // Arms / wings
+    if (plan === "quad" || plan === "mammal") { // shoulder + hip masses
+      ell(body, R * P.wide * 0.92, R * 0.92, R * 1.05, hide, 0, R * 0.10, -torsoLen * 0.34);
+      ell(body, R * P.wide * 0.95, R * 0.95, R * 1.1, hide, 0, R * 0.08, torsoLen * 0.34);
+    }
+    if (F === "duckbill") // deep stiff tail base + back ridge (hadrosaur)
+      ell(body, R * 0.42, R * 0.45, torsoLen * 0.30, dark, 0, R * 0.78, torsoLen * 0.16);
+
+    // --- Tail: jointed taper from the rear of the torso ---
+    const tail = new THREE.Group(); tail.position.set(0, R * 0.18, torsoLen * 0.46); body.add(tail);
+    const tailLen = L * (plan === "fish" ? 0.26 : plan === "bird" ? 0.24 : plan === "turtle" ? 0.10
+      : plan === "pterosaur" ? 0.16 : biped ? 0.42 : 0.36) * (baby ? 0.8 : 1);
+    const tailDrop = plan === "croc" || plan === "turtle" ? 0.55 : F === "duckbill" ? 0.10 : 0.22;
+    {
+      let px = 0, py = 0, pz = 0, pr = R * (plan === "fish" ? 0.7 : F === "armor-club" ? 0.85 : 0.62);
+      const n = 3;
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, nz = tailLen * t, ny = -tailLen * tailDrop * t * t + (biped ? tailLen * 0.10 * t : 0);
+        const nr = Math.max(0.012, pr * (1 - t * 0.82));
+        seg(tail, px, py, pz, 0, ny, nz, pr, nr, i % 2 ? hide : dark);
+        px = 0; py = ny; pz = nz; pr = nr;
+      }
+      if (F === "armor-club") ell(tail, L * 0.075, L * 0.06, L * 0.10, accent, 0, py, pz + L * 0.03);
+      if (F === "snout-fish") { const fin = ell(tail, 0.02, L * 0.10, L * 0.09, accent, 0, py, pz + L * 0.05); fin.rotation.x = 0.2; }
+      if (plan === "bird") ell(tail, L * 0.09, 0.018, L * 0.13, accent, 0, py, pz + L * 0.05); // tail fan
+      if (plan === "mammal") seg(tail, 0, py, pz, 0, py + L * 0.10, pz + L * 0.16, pr, 0.01, dark);
+    }
+
+    // --- Legs: hip -> knee -> foot, feet exactly on the ground ---
+    const legs = [];
+    const legAt = (lx, lz, hipY, thick, baseHip = 0, baseKnee = 0, splay = 0, footLen = null) => {
+      const hip = new THREE.Group(); hip.position.set(lx, hipY, lz);
+      hip.rotation.z = splay; g.add(hip);
+      const footH = Math.max(0.02, H * 0.045);
+      const drop = (hipY - footH / 2) / Math.max(0.55, Math.cos(splay));
+      const upper = drop * 0.54;
+      const lower = Math.max(0.02, (drop - upper * Math.cos(baseHip)) / Math.max(0.6, Math.cos(baseHip + baseKnee)));
+      seg(hip, 0, R * 0.25, 0, 0, -upper, 0, thick * 1.25, thick * 0.8, hide); // thigh into body
+      ell(hip, thick * 1.15, thick * 1.3, thick * 1.25, hide, 0, -upper * 0.18, 0);
+      const knee = new THREE.Group(); knee.position.y = -upper; hip.add(knee);
+      seg(knee, 0, 0, 0, 0, -lower, 0, thick * 0.78, thick * 0.52, dark);
+      const fl = footLen ?? Math.max(0.05, L * 0.055);
+      ell(knee, thick * 0.95, footH / 2, fl * 0.62, dark, 0, -lower, -fl * 0.28); // foot
+      for (let tI = -1; tI <= 1; tI++) // toes
+        ell(knee, thick * 0.30, footH * 0.36, fl * 0.30, bone, tI * thick * 0.62, -lower - footH * 0.08, -fl * 0.78);
+      legs.push({ hip, knee, baseHip, baseKnee });
+      return hip;
+    };
+    if (plan === "quad" || plan === "turtle" || plan === "croc" || plan === "mammal") {
+      const hipY = bodyY - R * 0.30;
+      const w = R * P.wide * (plan === "croc" ? 0.98 : 0.86);
+      const th = Math.max(0.018, R * (F === "duckbill" ? 0.34 : 0.38)) * (baby ? 1.15 : 1);
+      const splay = plan === "croc" ? 0.55 : plan === "turtle" ? 0.30 : 0.05;
+      const frontK = F === "duckbill" ? 0.72 : 1; // hadrosaur forelimbs shorter/slimmer
+      legAt(-w, -torsoLen * 0.34, hipY * frontK + (1 - frontK) * hipY, th * (F === "duckbill" ? 0.72 : 1), 0.05, -0.08, -splay);
+      legAt(w, -torsoLen * 0.34, hipY, th * (F === "duckbill" ? 0.72 : 1), 0.05, -0.08, splay);
+      legAt(-w, torsoLen * 0.36, hipY, th * 1.12, 0.14, -0.20, -splay);
+      legAt(w, torsoLen * 0.36, hipY, th * 1.12, 0.14, -0.20, splay);
+    } else if (plan !== "fish") {
+      const hipY = bodyY - R * 0.25;
+      const th = Math.max(0.014, R * (plan === "bird" ? 0.16 : plan === "pterosaur" ? 0.30 : 0.42));
+      const bend = plan === "bird" ? 0.30 : 0.40;
+      legAt(-R * 0.52, torsoLen * 0.16, hipY, th, bend, -bend * 1.45);
+      legAt(R * 0.52, torsoLen * 0.16, hipY, th, bend, -bend * 1.45);
+    }
+
+    // --- Arms (theropods/bipeds) + wings (pterosaur/bird), jointed ---
     let wings = null;
-    if (sp.plan === "theropod" || sp.feature === "crest-beak") {
+    if (biped) {
+      const armLen = L * (F === "rex" ? 0.055 : F === "raptor" ? 0.13 : 0.11);
       for (const sx of [-1, 1]) {
-        const arm = add(body, new THREE.CylinderGeometry(L * 0.022, L * 0.016, L * (sp.feature === "rex" ? 0.10 : 0.20), 6),
-          hide, sx * L * 0.15, -H * 0.10, -L * 0.26);
-        arm.rotation.x = -0.7; arm.rotation.z = sx * 0.25;
+        const sh = [sx * R * 0.72, -R * 0.15, -torsoLen * 0.36];
+        const el = [sx * R * 0.92, -R * 0.15 - armLen * 0.55, -torsoLen * 0.36 - armLen * 0.25];
+        const ha = [sx * R * 0.88, el[1] - armLen * 0.35, el[2] - armLen * 0.55];
+        seg(body, ...sh, ...el, R * 0.20, R * 0.14, hide);
+        seg(body, ...el, ...ha, R * 0.13, R * 0.08, dark);
+        if (F === "crest-beak" || F === "raptor") // feathered arm fan
+          ell(body, 0.02, armLen * 0.42, armLen * 0.62, accent, sx * R * 0.98, el[1] - armLen * 0.1, el[2] + armLen * 0.25);
       }
     }
-    if (sp.feature === "wings" || sp.feature === "wings-small") {
+    if (F === "wings" || F === "wings-small") {
       wings = [];
-      const span = sp.feature === "wings" ? L * 1.05 : L * 0.85;
+      const span = L * (F === "wings" ? 0.86 : 0.78); // per wing; azhdarchid ~10 m total
       for (const sx of [-1, 1]) {
-        const w = new THREE.Group(); w.position.set(sx * L * 0.10, H * 0.18, -L * 0.05); body.add(w);
-        const mem = add(w, new THREE.BoxGeometry(span, 0.035, L * 0.34), accent, sx * span / 2, 0, L * 0.05);
-        mem.castShadow = true; wings.push(w);
+        const w = new THREE.Group(); w.position.set(sx * R * 0.7, R * 0.55, -torsoLen * 0.22); body.add(w);
+        seg(w, 0, 0, 0, sx * span * 0.45, span * 0.05, span * 0.06, R * 0.22, R * 0.13, hide); // arm
+        seg(w, sx * span * 0.45, span * 0.05, span * 0.06, sx * span, 0, span * 0.20, R * 0.12, R * 0.04, dark); // finger
+        const mem = ell(w, span * 0.30, 0.016, L * 0.17, accent, sx * span * 0.30, -0.01, L * 0.10);
+        mem.rotation.y = sx * -0.18;
+        const mem2 = ell(w, span * 0.27, 0.013, L * 0.11, accent, sx * span * 0.72, -0.01, L * 0.13);
+        mem2.rotation.y = sx * -0.30;
+        wings.push(w);
       }
     }
-    // Neck + head by feature
-    const neckLen = { ostrich: 0.42, duckbill: 0.30, rex: 0.16, raptor: 0.24, wings: 0.38 }[sp.feature] || 0.20;
-    const neck = new THREE.Group();
-    neck.position.set(0, H * (biped ? 0.30 : 0.16), -L * 0.30); body.add(neck);
-    const neckMesh = add(neck, new THREE.CylinderGeometry(L * 0.055, L * 0.085, L * neckLen, 8),
-      hide, 0, L * neckLen * 0.32, -L * neckLen * 0.30);
-    neckMesh.rotation.x = 0.75;
-    const head = new THREE.Group();
-    head.position.set(0, L * neckLen * 0.62, -L * neckLen * 0.62); neck.add(head);
-    const hs = Math.max(0.09, L * (sp.feature === "rex" ? 0.13 : 0.085));
-    add(head, new THREE.SphereGeometry(hs, 10, 8), hide, 0, 0, 0, 0.82, 0.9, 1.35);
-    for (const sx of [-1, 1]) add(head, new THREE.SphereGeometry(hs * 0.16, 6, 5), M(0x1c1712, 0.4), sx * hs * 0.62, hs * 0.28, -hs * 0.7);
-    const F = sp.feature;
-    if (F === "duckbill") add(head, new THREE.BoxGeometry(hs * 1.7, hs * 0.42, hs * 1.9), accent, 0, -hs * 0.28, -hs * 1.55);
-    else if (F === "dome") { add(head, new THREE.SphereGeometry(hs * 0.95, 10, 8), bone, 0, hs * 0.72, hs * 0.1, 0.9, 0.95, 1.0);
-      add(head, new THREE.ConeGeometry(hs * 0.4, hs * 1.1, 7), bone, 0, -hs * 0.2, -hs * 1.25).rotation.x = -Math.PI / 2.2; }
-    else if (F === "frill" || F === "frill-long" || F === "frill-small") {
-      const fr = add(head, new THREE.CylinderGeometry(hs * (F === "frill-long" ? 2.5 : F === "frill" ? 2.1 : 1.3), hs * 2.2, hs * 0.22, 14),
-        accent, 0, hs * 0.55, hs * 0.95); fr.rotation.x = Math.PI / 2 - 0.3;
-      if (F !== "frill-small") for (const sx of [-1, 1]) {
-        const horn = add(head, new THREE.ConeGeometry(hs * 0.20, hs * 1.7, 7), bone, sx * hs * 0.55, hs * 0.75, -hs * 0.8);
-        horn.rotation.x = -1.1;
-      }
-      add(head, new THREE.ConeGeometry(hs * 0.42, hs * 1.0, 7), bone, 0, -hs * 0.25, -hs * 1.3).rotation.x = -Math.PI / 2.2;
+
+    // --- Neck + head: one continuous tapered neck, head at its end ---
+    const headSpec = {
+      duckbill:   { y: 0.34, z: 0.60, hs: 0.30 },  // y/z in H / torsoLen units rel. body
+      frill:      { y: -0.02, z: 0.60, hs: 0.34 }, "frill-long": { y: -0.02, z: 0.60, hs: 0.34 },
+      "frill-small": { y: 0.04, z: 0.58, hs: 0.36 },
+      "armor-club": { y: -0.10, z: 0.58, hs: 0.34 },
+      dome:       { y: 0.34, z: 0.50, hs: 0.44 }, beak: { y: 0.32, z: 0.54, hs: 0.30 },
+      ostrich:    { y: 0.52, z: 0.50, hs: 0.24 }, "crest-beak": { y: 0.40, z: 0.54, hs: 0.28 },
+      rex:        { y: 0.29, z: 0.56, hs: 0.42 }, raptor: { y: 0.34, z: 0.56, hs: 0.32 },
+      wings:      { y: 0.50, z: 0.52, hs: 0.26 }, "wings-small": { y: 0.38, z: 0.56, hs: 0.34 },
+      snout:      { y: -0.06, z: 0.62, hs: 0.34 }, "snout-fish": { y: 0.02, z: 0.58, hs: 0.36 },
+      shell:      { y: 0.10, z: 0.62, hs: 0.34 }, ears: { y: 0.30, z: 0.56, hs: 0.42 },
+    }[F] || { y: 0.25, z: 0.56, hs: 0.32 };
+    const neckBase = [0, R * 0.42, -torsoLen * 0.40];
+    const headPos = [0, H * headSpec.y * neckK + R * 0.2, -torsoLen * headSpec.z - L * 0.05 * neckK];
+    const neck = new THREE.Group(); neck.position.set(...neckBase); body.add(neck);
+    const rel = [headPos[0] - neckBase[0], headPos[1] - neckBase[1], headPos[2] - neckBase[2]];
+    const hs = Math.max(0.03, R * headSpec.hs * 2.1 * headK);
+    seg(neck, 0, -R * 0.35, torsoLen * 0.10, rel[0], rel[1], rel[2] + hs * 0.55,
+        R * 0.66, hs * 0.74, hide); // thick base buried in chest, tapers to skull
+    const head = new THREE.Group(); head.position.set(...rel); neck.add(head);
+    ell(head, hs * 0.78, hs * 0.85, hs * 1.18, hide, 0, 0, 0); // skull
+    for (const sx of [-1, 1])
+      ell(head, hs * 0.105, hs * 0.105, hs * 0.105, eyeM, sx * hs * 0.62, hs * 0.16, -hs * 0.60);
+    if (F === "duckbill") { // broad flat bill, nasal bump — Edmontosaurus
+      ell(head, hs * 1.05, hs * 0.36, hs * 1.25, accent, 0, -hs * 0.30, -hs * 1.70);
+      ell(head, hs * 0.55, hs * 0.42, hs * 0.7, hide, 0, hs * 0.38, -hs * 0.85);
+      ell(head, hs * 0.62, hs * 0.30, hs * 0.9, dark, 0, -hs * 0.72, -hs * 1.25); // jaw
+    } else if (F === "frill" || F === "frill-long" || F === "frill-small") {
+      const fr = F === "frill-long" ? 1.95 : F === "frill" ? 1.70 : 1.10;
+      const disc = ell(head, hs * fr * 0.78, hs * fr, hs * 0.20, accent, 0, hs * 0.62, hs * 0.95);
+      disc.rotation.x = 0.28;
+      if (F !== "frill-small") for (const sx of [-1, 1])
+        cone(head, hs * 0.19, hs * 2.2, bone, sx * hs * 0.52, hs * 0.72, -hs * 0.85, -1.12, sx * 0.10);
+      cone(head, hs * 0.40, hs * 1.05, bone, 0, -hs * 0.30, -hs * 1.35, -Math.PI / 2.15);
+    } else if (F === "armor-club") {
+      ell(head, hs * 1.05, hs * 0.62, hs * 0.95, dark, 0, -hs * 0.28, -hs * 1.0); // wide low skull
+      for (let i = 0; i < 6; i++) for (const sx of [-0.62, -0.21, 0.21, 0.62]) // armor scutes
+        ell(body, L * 0.035, L * 0.022, L * 0.045, accent,
+          sx * R * 1.35, R * (0.92 - Math.abs(sx) * 0.55), -torsoLen * 0.42 + i * torsoLen * 0.17);
+      for (const sx of [-1, 1]) cone(body, L * 0.03, L * 0.09, bone, sx * R * 1.42, R * 0.35, -torsoLen * 0.30, 0, sx * 1.25);
+    } else if (F === "rex" || F === "raptor") {
+      ell(head, hs * 0.72, hs * 0.62, hs * 1.55, hide, 0, -hs * 0.12, -hs * 1.45); // snout
+      ell(head, hs * 0.60, hs * 0.30, hs * 1.35, dark, 0, -hs * 0.78, -hs * 1.30); // jaw
+      for (let i = 0; i < 6; i++)
+        cone(head, hs * 0.09, hs * 0.40, bone, (i % 2 ? 1 : -1) * hs * 0.40, -hs * 0.62, -hs * (0.75 + i * 0.38), Math.PI);
+      if (F === "raptor") { ell(body, R * 0.72, R * 0.30, torsoLen * 0.42, accent, 0, R * 0.82, torsoLen * 0.02); // feathered back
+        for (const leg of legs) cone(leg.knee, hs * 0.10, hs * 0.55, bone, 0, -0.02, -L * 0.05, -2.2); } // sickle claw
+    } else if (F === "dome") {
+      ell(head, hs * 0.92, hs * 1.02, hs * 1.0, accent, 0, hs * 0.72, hs * 0.10); // the dome IS the silhouette
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2;
+        cone(head, hs * 0.10, hs * 0.34, bone, Math.cos(a) * hs * 0.82, hs * 0.30, hs * 0.10 + Math.sin(a) * hs * 0.82, Math.sin(a) * 0.7, -Math.cos(a) * 0.7); }
+      cone(head, hs * 0.38, hs * 1.15, bone, 0, -hs * 0.25, -hs * 1.30, -Math.PI / 2.15);
+    } else if (F === "ostrich" || F === "crest-beak" || F === "wings" || F === "wings-small" || F === "beak") {
+      const bl = F === "wings" ? 3.6 : 1.6;
+      cone(head, hs * 0.40, hs * bl, F === "crest-beak" ? accent : bone, 0, -hs * 0.14, -hs * (0.8 + bl * 0.42), -Math.PI / 2.05);
+      if (F === "crest-beak") ell(head, hs * 0.30, hs * 0.85, hs * 0.55, accent, 0, hs * 0.95, hs * 0.18);
+      if (F === "wings") cone(head, hs * 0.30, hs * 1.5, accent, 0, hs * 0.55, hs * 0.55, 0.85); // azhdarchid crest
+    } else if (F === "snout" || F === "snout-fish") {
+      ell(head, hs * 0.85, hs * 0.42, hs * 1.9, hide, 0, -hs * 0.18, -hs * 1.85);
+      ell(head, hs * 0.72, hs * 0.26, hs * 1.6, dark, 0, -hs * 0.58, -hs * 1.65);
+      if (plan === "croc") for (let i = 0; i < 6; i++)
+        ell(body, R * 0.55, R * 0.16, L * 0.035, dark, 0, R * 0.88, -torsoLen * 0.40 + i * torsoLen * 0.16);
+      if (plan === "fish") ell(body, 0.018, L * 0.09, L * 0.16, accent, 0, R * 1.05, torsoLen * 0.05); // dorsal fin
+    } else if (F === "shell") {
+      ell(body, R * 1.14, R * 0.88, torsoLen * 0.58, accent, 0, R * 0.42, 0); // domed shell
+      ell(body, R * 0.92, R * 0.30, torsoLen * 0.46, dark, 0, R * 0.92, 0);
+    } else if (F === "ears") {
+      ell(head, hs * 0.52, hs * 0.45, hs * 0.85, accent, 0, -hs * 0.30, -hs * 1.05); // snout
+      for (const sx of [-1, 1]) cone(head, hs * 0.36, hs * 0.95, accent, sx * hs * 0.52, hs * 0.88, 0, 0, sx * -0.25);
+      ell(tail, L * 0.05, L * 0.05, L * 0.10, accent, 0, 0, 0);
     }
-    else if (F === "armor-club") {
-      for (let i = 0; i < 7; i++) for (const sx of [-0.55, 0, 0.55])
-        add(body, new THREE.ConeGeometry(L * 0.045, L * 0.07, 6), accent,
-          sx * L * 0.16, H * 0.34 - Math.abs(sx) * H * 0.12, -L * 0.30 + i * L * 0.11);
-      add(head, new THREE.BoxGeometry(hs * 1.5, hs * 0.6, hs * 1.2), dark, 0, -hs * 0.3, -hs * 1.0);
-    }
-    else if (F === "rex" || F === "raptor") {
-      add(head, new THREE.BoxGeometry(hs * 1.25, hs * 0.85, hs * 2.3), hide, 0, -hs * 0.18, -hs * 1.45);
-      add(head, new THREE.BoxGeometry(hs * 1.05, hs * 0.38, hs * 2.0), dark, 0, -hs * 0.78, -hs * 1.35);
-      for (let i = 0; i < 5; i++) add(head, new THREE.ConeGeometry(hs * 0.10, hs * 0.42, 5), bone,
-        (i % 2 ? 1 : -1) * hs * 0.42, -hs * 0.62, -hs * (0.8 + i * 0.42)).rotation.x = Math.PI;
-      if (F === "raptor") add(body, new THREE.BoxGeometry(L * 0.30, L * 0.05, L * 0.55), accent, 0, H * 0.30, L * 0.02); // feathered back
-    }
-    else if (F === "ostrich" || F === "crest-beak" || F === "wings" || F === "wings-small" || F === "beak") {
-      const beak = add(head, new THREE.ConeGeometry(hs * 0.42, hs * (F === "wings" ? 3.4 : 1.5), 7),
-        F === "crest-beak" ? accent : bone, 0, -hs * 0.12, -hs * (F === "wings" ? 2.2 : 1.15));
-      beak.rotation.x = -Math.PI / 2.05;
-      if (F === "crest-beak") add(head, new THREE.ConeGeometry(hs * 0.55, hs * 1.5, 8), accent, 0, hs * 0.95, hs * 0.25);
-    }
-    else if (F === "snout" || F === "snout-fish")
-      add(head, new THREE.BoxGeometry(hs * 1.35, hs * 0.5, hs * 3.0), hide, 0, -hs * 0.15, -hs * 1.9);
-    else if (F === "shell")
-      add(body, new THREE.SphereGeometry(L * 0.30, 12, 8), accent, 0, H * 0.22, L * 0.04, 0.95, 0.62, 1.25);
-    else if (F === "ears") for (const sx of [-1, 1])
-      add(head, new THREE.ConeGeometry(hs * 0.4, hs * 0.9, 6), accent, sx * hs * 0.55, hs * 0.85, 0);
-    if (sp.plan === "croc") for (let i = 0; i < 6; i++)
-      add(body, new THREE.BoxGeometry(L * 0.20, L * 0.035, L * 0.07), dark, 0, H * 0.30, -L * 0.25 + i * L * 0.13);
     return { group: g, body, neck, head, tail, legs, wings, scale: sc };
   }
   _triceratopsModel(age, seed) {
     const scale = age === "adult" ? 1 : age === "juvenile" ? 0.55 : 0.28;
     const g = new THREE.Group();
-    const M = (c, r = 0.95) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
+    const M = (c, r = 0.92) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: false });
     const hide = M(age === "baby" ? 0x8a7a5c : 0x77694f), hideDk = M(0x5f5340),
       belly = M(0x9a8a6c), hornMat = M(0xd8cdb4, 0.6), frillMat = M(0x86754f);
     const add = (parent, geo, mat, x, y, z, sx=1, sy=1, sz=1) => {
@@ -1121,13 +1434,17 @@ export class Engine {
       add(hip, new THREE.CylinderGeometry(0.34, 0.26, 1.05, 9), hide, 0, -0.5, 0);
       const knee = new THREE.Group(); knee.position.y = -1.0; hip.add(knee);
       add(knee, new THREE.CylinderGeometry(0.24, 0.20, 0.62, 9), hideDk, 0, -0.28, 0);
-      add(knee, new THREE.CylinderGeometry(0.27, 0.30, 0.18, 9), hideDk, 0, -0.58, -0.03);
+      add(knee, new THREE.CylinderGeometry(0.27, 0.30, 0.18, 10), hideDk, 0, -0.46, -0.03);
       for (let t = -1; t <= 1; t++)
-        add(knee, new THREE.BoxGeometry(0.13, 0.10, 0.20), hornMat, t * 0.16, -0.64, -0.22);
+        add(knee, new THREE.SphereGeometry(0.09, 8, 6), hornMat, t * 0.16, -0.50, -0.22);
       legs.push({ hip, knee });
     }
     // Head: skull, beak, solid frill with epoccipitals, horns by age.
     const neck = new THREE.Group(); neck.position.set(0, 1.95, -2.15); g.add(neck);
+    { // thick neck buried in the shoulder mass, tapering to the skull
+      const nm = add(neck, new THREE.CylinderGeometry(0.52, 0.85, 1.7, 12), hide, 0, -0.18, 0.55);
+      nm.rotation.x = Math.PI / 2.35;
+    }
     const head = new THREE.Group(); neck.add(head);
     add(head, new THREE.SphereGeometry(0.62, 12, 10), hide, 0, 0, -0.25, 0.82, 0.9, 1.25);
     const beak = add(head, new THREE.ConeGeometry(0.30, 0.72, 8), hornMat, 0, -0.28, -1.05);
@@ -1137,7 +1454,7 @@ export class Engine {
       add(head, new THREE.SphereGeometry(0.075, 8, 6), M(0x1c1712, 0.4), sx * 0.42, 0.18, -0.62); // eye
       add(head, new THREE.ConeGeometry(0.13, 0.34, 7), hideDk, sx * 0.55, -0.22, -0.28).rotation.z = sx * 1.9; // cheek horn
     }
-    const frillScale = age === "adult" ? 1 : age === "juvenile" ? 0.78 : 0.6;
+    const frillScale = age === "adult" ? 1.14 : age === "juvenile" ? 0.88 : 0.68;
     const frill = new THREE.Group(); frill.position.set(0, 0.42, 0.42); frill.rotation.x = -0.32; head.add(frill);
     add(frill, new THREE.CylinderGeometry(1.18 * frillScale, 1.28 * frillScale, 0.14, 18), frillMat, 0, 0, 0, 1, 1, 1)
       .rotation.x = Math.PI / 2;
@@ -1173,6 +1490,28 @@ export class Engine {
         this._verbMsgT = 5;
       }
     }
+  }
+  // Nearest dry bank beside a drink point: ground just above water level,
+  // searched in rings; cached per herd/target.
+  _bankPoint(herd, target) {
+    const key = target[0] + "," + target[1];
+    if (herd._bankKey === key) return herd._bank;
+    const wl = this.heightfield.waterLevel;
+    let best = null, bestScore = 1e9;
+    for (let r = 0; r <= 90; r += 6) {
+      const n = r === 0 ? 1 : 16;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        const x = target[0] + Math.cos(a) * r, z = target[1] + Math.sin(a) * r;
+        const h = this.heightfield.heightAt(x, z);
+        if (h < wl + 0.05 || h > wl + 2.6) continue;
+        const score = r + Math.abs(h - (wl + 0.55)) * 14;
+        if (score < bestScore) { bestScore = score; best = [x, z]; }
+      }
+      if (best && r > 24) break;
+    }
+    herd._bankKey = key; herd._bank = best || target;
+    return herd._bank;
   }
   _updateHerd(herd, dt) {
     const phase = this.clock.phase;
@@ -1210,19 +1549,41 @@ export class Engine {
     // moves and feed/rest/socialise once it arrives (engine-entities
     // stepGroup). No orbiting slots, no heading chase: that was the
     // mindless spinning Akito saw in hc00009.
-    const dx = target[0] - herd.center.x, dz = target[1] - herd.center.z;
+    // Drink: the anchor stops at the BANK (dry ground beside the water),
+    // never in the river. Evening rest is on land. Intent is legible:
+    // walk to bank -> stand -> head down; walk to rest -> settle.
+    let tx = target[0], tz = target[1];
+    if (herd.behavior === "drink" && !sp.aquatic) {
+      const bk = this._bankPoint(herd, target);
+      tx = bk[0]; tz = bk[1];
+    }
+    const dx = tx - herd.center.x, dz = tz - herd.center.z;
     const dist = Math.hypot(dx, dz);
     let anchorMoving = false;
     if (herd.behavior === "soar") {
       herd.center.x += dx * Math.min(1, dt * 0.04);
       herd.center.z += dz * Math.min(1, dt * 0.04);
-    } else if (dist > Math.max(10, (sp.len || 4) * 1.3) && herd.alarm < 0.45) {
+    } else if (dist > Math.max(4, (sp.len || 4) * (herd.behavior === "drink" ? 0.7 : 1.3)) && herd.alarm < 0.45) {
       const step = (sp.speed || 1.25) * 0.55 * dt;
-      herd.center.x += dx / dist * step; herd.center.z += dz / dist * step;
-      anchorMoving = true;
+      let nx = herd.center.x + dx / dist * step, nz = herd.center.z + dz / dist * step;
+      // Route around deep water instead of through it (land species).
+      if (!sp.aquatic && this.heightfield.heightAt(nx, nz) < this.heightfield.waterLevel - 0.35) {
+        const px2 = -dz / dist, pz2 = dx / dist;
+        const cands = [[px2, pz2], [-px2, -pz2]].map(([ax, az]) =>
+          [herd.center.x + ax * step * 1.6, herd.center.z + az * step * 1.6]);
+        const ok = cands.filter(([cx2, cz2]) =>
+          this.heightfield.heightAt(cx2, cz2) >= this.heightfield.waterLevel - 0.35)
+          .sort((a, b) => Math.hypot(tx - a[0], tz - a[1]) - Math.hypot(tx - b[0], tz - b[1]))[0];
+        if (ok) { nx = ok[0]; nz = ok[1]; } else { nx = herd.center.x; nz = herd.center.z; }
+      }
+      anchorMoving = Math.hypot(nx - herd.center.x, nz - herd.center.z) > 0.001;
+      herd.center.x = nx; herd.center.z = nz;
     }
     stepGroup(herd.members, { dt, behavior: herd.behavior, anchor: herd.center,
-      anchorMoving, player: { x: p.pos.x, z: p.pos.z }, alarm: herd.alarm, sp });
+      anchorMoving, player: { x: p.pos.x, z: p.pos.z }, alarm: herd.alarm, sp,
+      waterPoint: { x: target[0], z: target[1] },
+      terrain: { heightAt: (x, z) => this.heightfield.heightAt(x, z),
+                 waterLevel: this.heightfield.waterLevel } });
     if (sp.flee && herd.alarm > 0.55) { // settle where the bolt took them
       herd.center.x = herd.members.reduce((a, m) => a + m.pos.x, 0) / herd.members.length;
       herd.center.z = herd.members.reduce((a, m) => a + m.pos.z, 0) / herd.members.length;
@@ -1243,23 +1604,38 @@ export class Engine {
       m.group.rotation.y = m.heading;
       // Legs move only when the animal actually moves, at a stride rate
       // set by body size; a feeding animal stands with legs still.
-      m.phase += dt * m.speed * (2.4 / Math.max(0.7, (sp.len || 4) * m.scale));
-      const amp = Math.min(0.45, m.speed * 0.30);
+      // Species gait (research silhouettes): stride rate, swing, sway,
+      // head bob, rest settle — each animal walks like itself, body
+      // stable, weight shift subtle. Diagonal pairs for quadrupeds.
+      const gait = GAITS[herd.species] || GAITS._default;
+      const sf = Math.min(1, m.speed / Math.max(0.4, (sp.speed || 1.4) * 0.8));
+      m.phase += dt * (m.speed * gait.stride / Math.max(0.45, (sp.len || 4) * m.scale)
+        + (m.turning ? gait.stride * 0.55 : 0)); // stepping while turning
+      const amp = gait.swing * sf + (m.turning ? 0.10 : 0);
+      const offs = m.legs.length === 4 ? [0, Math.PI, Math.PI, 0] : [0, Math.PI];
       m.legs.forEach((leg, li) => {
-        const ph = m.phase + (li === 0 || li === 3 ? 0 : Math.PI);
-        leg.hip.rotation.x = Math.sin(ph) * amp;
-        leg.knee.rotation.x = Math.max(0, -Math.cos(ph)) * amp * 0.7;
+        const ph = m.phase + (offs[li] ?? 0);
+        leg.hip.rotation.x = (leg.baseHip || 0) + Math.sin(ph) * amp;
+        leg.knee.rotation.x = (leg.baseKnee || 0)
+          + Math.max(0, -Math.cos(ph - 0.5)) * amp * gait.knee;
       });
+      m.body.rotation.z = Math.sin(m.phase) * gait.sway * sf;   // weight shift
+      m.body.rotation.x = Math.sin(m.phase * 2) * gait.pitch * sf;
+      m.body.position.x = Math.sin(m.phase) * gait.sway * 0.35 * m.scale * sf;
       // Head: brain decides chew/scan/display; chewing adds a small bob,
       // scans look around (or at you), flicks are ear/head micro-motion.
       m.headDown = lerp(m.headDown, Math.max(-0.2, Math.min(1, m.headTarget || 0)), Math.min(1, dt * 1.6));
-      const chewBob = m.state === "chew" ? Math.sin(t * 2.1 + m.phaseSeed * 3) * 0.035 * m.headDown : 0;
-      m.neck.rotation.x = m.headDown * 0.62 - herd.alarm * 0.10 + chewBob;
+      const chewBob = m.state === "chew" ? Math.sin(t * 2.1 + m.phaseSeed * 3) * 0.03 * m.headDown
+        : m.state === "drink" ? Math.sin(t * 0.9 + m.phaseSeed * 3) * 0.012 : 0; // tiny sip movement
+      // Front is -Z: negative rotation.x lowers the head to graze/drink.
+      m.neck.rotation.x = -m.headDown * 0.60 + herd.alarm * 0.08 + chewBob
+        + Math.sin(m.phase * 2) * gait.headBob * sf;
       m.head.rotation.y = (m.lookYaw || 0) + (m.flick || 0) * Math.sin(t * 21 + m.phaseSeed) * 0.16;
       m.tail.rotation.y = Math.sin(t * (0.65 + m.speed * 0.45) + m.phaseSeed * 2)
         * (0.13 + Math.min(0.18, m.speed * 0.07));
       m.body.position.y = m.bodyY + Math.sin(t * 0.9 + m.phaseSeed) * 0.016 * m.scale
-        - (m.state === "rest" ? 0.05 * m.scale : 0); // breathing, settled at rest
+        + Math.abs(Math.sin(m.phase)) * gait.bob * sf * m.scale
+        - (m.state === "rest" ? gait.settle * m.scale : 0); // breathing, settled at rest
       // Collision: solid animal, slide player around; too close = shove.
       const pd = Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z);
       const rr = Math.max(0.7, (sp.len || 8) * 0.30) * m.scale + 0.55;
@@ -1768,9 +2144,9 @@ export class Engine {
     const h = this.heightfield.heightAt(p.pos.x, p.pos.z);
     p.waterDepth = Math.max(0, this.heightfield.waterLevel - h);
     p.water = waterMode(p.waterDepth);
-    p.pos.y = (p.water === "swim" ? this.heightfield.waterLevel - 0.38 : h) + (p.jumpY || 0);
+    p.pos.y = (p.water === "swim" ? this.heightfield.waterLevel - 0.30 : h) + (p.jumpY || 0);
     p.group.position.copy(p.pos);
-    p.group.rotation.x = p.water === "swim" ? 1.05 : 0; // head toward movement
+    p.group.rotation.x = p.water === "swim" ? 1.18 : 0; // prone, head toward travel
   }
 
   _updatePlayer(dt) {
@@ -1855,17 +2231,32 @@ export class Engine {
     p.crouchAmt = lerp(p.crouchAmt || 0, crouchTarget, Math.min(1, dt * 7));
     const cr = p.crouchAmt, breathe = Math.sin(p.idleT * 1.6) * (moving ? 0.25 : 1);
     if (p.water === "swim") {
-      // Front crawl: arms windmill alternately, legs flutter, head up.
-      const c = p.walkCycle * 0.9;
-      P.armL.rotation.x = Math.sin(c) * 2.4 - 0.6; P.armR.rotation.x = Math.sin(c + Math.PI) * 2.4 - 0.6;
-      P.elbowL.rotation.x = -0.5 - Math.max(0, Math.cos(c)) * 0.7;
-      P.elbowR.rotation.x = -0.5 - Math.max(0, -Math.cos(c)) * 0.7;
-      P.legL.rotation.x = Math.sin(c * 2) * 0.35; P.legR.rotation.x = -Math.sin(c * 2) * 0.35;
-      P.kneeL.rotation.x = 0.25 + Math.max(0, Math.sin(c * 2)) * 0.3;
-      P.kneeR.rotation.x = 0.25 + Math.max(0, -Math.sin(c * 2)) * 0.3;
-      P.torso.rotation.x = 0; P.hips.position.y = 0.98; P.head.rotation.x = -0.55;
+      // Breaststroke (Akito: limbs looked backwards): body prone facing
+      // travel, head above water, BOTH arms reach forward together then
+      // sweep out and back; legs trail behind with a frog kick — knees
+      // draw up splayed, then snap straight together. Model front is
+      // local +Z, so positive arm rotation.x reaches forward overhead.
+      const c = (moving ? p.walkCycle * 0.85 : p.idleT * 1.1);
+      const reach = 0.5 + 0.5 * Math.sin(c);        // 1 = arms extended front
+      const sweep = Math.max(0, Math.cos(c));       // pull phase
+      const armX = 0.55 + reach * 2.05;             // front reach -> sweep back
+      P.armL.rotation.x = armX; P.armR.rotation.x = armX;
+      P.armL.rotation.z = -0.12 - sweep * 0.85;     // hands sweep wide
+      P.armR.rotation.z = 0.12 + sweep * 0.85;
+      const elb = -0.25 - (1 - reach) * 1.15;       // elbows fold on recovery
+      P.elbowL.rotation.x = elb; P.elbowR.rotation.x = elb;
+      const kick = 0.5 + 0.5 * Math.sin(c - 0.9);   // legs lag the arm pull
+      P.legL.rotation.x = -0.12 - kick * 0.38;      // thighs draw up behind
+      P.legR.rotation.x = -0.12 - kick * 0.38;
+      P.legL.rotation.z = -kick * 0.55;             // frog splay...
+      P.legR.rotation.z = kick * 0.55;
+      P.kneeL.rotation.x = 0.15 + kick * 1.25;      // ...knees bent, then snap straight
+      P.kneeR.rotation.x = 0.15 + kick * 1.25;
+      P.torso.rotation.x = 0.06; P.torso.rotation.y = 0; P.hips.rotation.y = 0;
+      P.hips.position.y = 0.98; P.head.rotation.x = -0.72; // face clear of water
     } else {
       P.legL.rotation.x = sw - cr * 0.85; P.legR.rotation.x = sw2 - cr * 0.55;
+      P.legL.rotation.z = 0; P.legR.rotation.z = 0;
       // Knee bends most while that leg swings forward through the air.
       P.kneeL.rotation.x = Math.max(0.04, -Math.sin(p.walkCycle - 0.7)) * amp * 1.15 + cr * 1.25;
       P.kneeR.rotation.x = Math.max(0.04, Math.sin(p.walkCycle - 0.7)) * amp * 1.15 + cr * 0.95;
@@ -1978,7 +2369,7 @@ export class Engine {
           ? (n.herd.sp?.predator ? `The ${n.herd.sp.name} is watching you — back away slowly`
              : n.herd.sp?.flee ? `The ${n.herd.sp.name} group is about to bolt — freeze, or back off`
              : "It has turned to face you — back away slowly")
-          : `Tap Use (or press E) to sketch the ${n.herd.label.toLowerCase()}`;
+          : `${n.herd.sp?.name || n.herd.label} — ${behaviorWord(n.herd)} · Tap Use (or press E) to sketch`;
         this._interactable = { id: "triceratops" };
       }
       else if (this.fossilPos && Math.hypot(p.pos.x - this.fossilPos.x, p.pos.z - this.fossilPos.z) < 7) {

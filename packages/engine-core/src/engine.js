@@ -269,29 +269,98 @@ export class Engine {
   }
 
   _buildPlayer() {
+    // Low-poly field naturalist (Dec 28 playtest: no more stick figure).
+    // Procedural hierarchy with real joints: shoulder->elbow->hand,
+    // hip->knee->boot, waist->chest->neck->head. Front is local -Z,
+    // backpack on +Z. ~1.85 m tall. Shared materials keep draw calls low.
     const g = new THREE.Group();
-    const cloth = new THREE.MeshStandardMaterial({ color: 0x8a6f4d, roughness: 0.9, flatShading: true });
-    const skin = new THREE.MeshStandardMaterial({ color: 0xc9986a, roughness: 0.8, flatShading: true });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x4c4438, roughness: 0.95, flatShading: true });
-    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-    this.parts = {
-      torso: add(new THREE.CylinderGeometry(0.30, 0.38, 0.95, 8), cloth, 0, 1.18, 0),
-      head: add(new THREE.SphereGeometry(0.27, 10, 8), skin, 0, 1.92, 0),
-      hat: add(new THREE.CylinderGeometry(0.46, 0.48, 0.09, 12), dark, 0, 2.10, 0),
-      hatTop: add(new THREE.CylinderGeometry(0.27, 0.29, 0.24, 10), dark, 0, 2.24, 0),
-      pack: add(new THREE.BoxGeometry(0.52, 0.72, 0.30), dark, 0, 1.25, 0.36),
-      armL: add(new THREE.CylinderGeometry(0.11, 0.10, 0.85, 6), cloth, -0.46, 1.18, 0),
-      armR: add(new THREE.CylinderGeometry(0.11, 0.10, 0.85, 6), cloth, 0.46, 1.18, 0),
-      legL: add(new THREE.CylinderGeometry(0.14, 0.12, 0.85, 6), dark, -0.19, 0.44, 0),
-      legR: add(new THREE.CylinderGeometry(0.14, 0.12, 0.85, 6), dark, 0.19, 0.44, 0),
+    const M = (c, r=0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
+    const shirt = M(0x7d8b5a), shirtDk = M(0x64714a), trousers = M(0x5d5244),
+      skin = M(0xb07a52, 0.75), hair = M(0x2e241c), leather = M(0x6b4a2f),
+      packMat = M(0x8a5a34), packDk = M(0x6e4525), hatMat = M(0xa8895c), bootMat = M(0x4a3524);
+    const add = (parent, geo, mat, x, y, z, sx=1, sy=1, sz=1) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m;
     };
-    // Pivot limbs at top for swing
-    for (const k of ["armL", "armR", "legL", "legR"]) {
-      const m = this.parts[k]; m.geometry.translate(0, -0.36, 0); m.position.y += 0.36;
+    const limb = (parent, x, y, z) => { const j = new THREE.Group(); j.position.set(x, y, z); parent.add(j); return j; };
+    const seg = (joint, rTop, rBot, len, mat, flat=0.82) =>
+      add(joint, new THREE.CylinderGeometry(rTop, rBot, len, 8), mat, 0, -len/2, 0, 1, 1, flat);
+
+    // Hips + belt
+    const hips = limb(g, 0, 0.98, 0);
+    add(hips, new THREE.CylinderGeometry(0.205, 0.19, 0.24, 10), trousers, 0, -0.05, 0, 1.12, 1, 0.78);
+    add(hips, new THREE.CylinderGeometry(0.215, 0.215, 0.07, 10), leather, 0, 0.075, 0, 1.12, 1, 0.78);
+    add(hips, new THREE.BoxGeometry(0.09, 0.055, 0.03), M(0xc9a44e, 0.45), 0, 0.075, -0.175);
+
+    // Torso: tapered chest, shirt, collar, pockets, backpack + straps
+    const torso = limb(hips, 0, 0.10, 0);
+    add(torso, new THREE.CylinderGeometry(0.235, 0.185, 0.52, 10), shirt, 0, 0.26, 0, 1.18, 1, 0.74);
+    add(torso, new THREE.CylinderGeometry(0.20, 0.235, 0.16, 10), shirtDk, 0, 0.06, 0, 1.15, 1, 0.74);
+    add(torso, new THREE.BoxGeometry(0.11, 0.12, 0.025), shirtDk, -0.115, 0.34, -0.165);
+    add(torso, new THREE.BoxGeometry(0.11, 0.12, 0.025), shirtDk,  0.115, 0.34, -0.165);
+    const pack = add(torso, new THREE.BoxGeometry(0.40, 0.52, 0.22), packMat, 0, 0.27, 0.255);
+    add(torso, new THREE.BoxGeometry(0.42, 0.13, 0.24), packDk, 0, 0.53, 0.255);       // lid
+    add(torso, new THREE.BoxGeometry(0.28, 0.22, 0.05), packDk, 0, 0.18, 0.385);       // rear pocket
+    add(torso, new THREE.CylinderGeometry(0.055, 0.055, 0.34, 8), M(0x9c4a38), 0, 0.63, 0.255, 1, 1, 1).rotation.z = Math.PI/2; // bedroll
+    for (const sx of [-1, 1]) {
+      const strap = add(torso, new THREE.BoxGeometry(0.07, 0.46, 0.03), leather, sx*0.145, 0.30, -0.175);
+      strap.rotation.x = 0.06;
     }
+
+    // Neck + head + hat + face hint (nose, eyes, hair at back)
+    const neck = limb(torso, 0, 0.52, 0);
+    add(neck, new THREE.CylinderGeometry(0.065, 0.075, 0.13, 8), skin, 0, 0.04, 0);
+    const head = limb(neck, 0, 0.10, 0);
+    add(head, new THREE.SphereGeometry(0.145, 12, 10), skin, 0, 0.10, 0, 0.92, 1.08, 0.98);
+    add(head, new THREE.SphereGeometry(0.148, 12, 8), hair, 0, 0.13, 0.035, 0.94, 0.92, 0.98); // hair cap/back
+    add(head, new THREE.ConeGeometry(0.028, 0.07, 6), skin, 0, 0.075, -0.15).rotation.x = -Math.PI/2.3; // nose
+    for (const sx of [-1, 1]) add(head, new THREE.SphereGeometry(0.016, 6, 6), hair, sx*0.052, 0.115, -0.132);
+    add(head, new THREE.CylinderGeometry(0.235, 0.255, 0.035, 14), hatMat, 0, 0.205, 0); // brim
+    add(head, new THREE.CylinderGeometry(0.135, 0.155, 0.14, 12), hatMat, 0, 0.285, 0);  // crown
+    add(head, new THREE.CylinderGeometry(0.158, 0.16, 0.045, 12), leather, 0, 0.23, 0);  // hat band
+
+    // Arms: shoulder ball, upper arm (rolled sleeve), elbow, forearm, hand
+    const mkArm = side => {
+      const sh = limb(torso, side*0.30, 0.46, 0);
+      add(sh, new THREE.SphereGeometry(0.105, 10, 8), shirt, side*0.015, 0, 0, 1, 1.05, 1);
+      seg(sh, 0.082, 0.068, 0.30, shirt);
+      add(sh, new THREE.CylinderGeometry(0.075, 0.078, 0.07, 8), shirtDk, 0, -0.30, 0, 1, 1, 0.85); // cuff
+      const el = limb(sh, 0, -0.32, 0);
+      seg(el, 0.058, 0.046, 0.27, skin);
+      add(el, new THREE.BoxGeometry(0.075, 0.13, 0.04), skin, 0, -0.325, -0.008); // hand
+      sh.rotation.z = side * 0.10; // arms hang slightly away from body
+      return { sh, el };
+    };
+    // Legs: thigh, knee, shin (trouser), boot with toe forward (-Z)
+    const mkLeg = side => {
+      const hip = limb(hips, side*0.125, -0.10, 0);
+      seg(hip, 0.105, 0.082, 0.42, trousers, 0.9);
+      const knee = limb(hip, 0, -0.44, 0);
+      seg(knee, 0.075, 0.058, 0.38, trousers, 0.88);
+      add(knee, new THREE.CylinderGeometry(0.068, 0.072, 0.10, 8), bootMat, 0, -0.40, 0); // boot shaft
+      add(knee, new THREE.BoxGeometry(0.105, 0.07, 0.27), bootMat, 0, -0.455, -0.055);    // boot/foot
+      return { hip, knee };
+    };
+    const aL = mkArm(-1), aR = mkArm(1), lL = mkLeg(-1), lR = mkLeg(1);
+    this.parts = { hips, torso, neck, head, pack,
+      armL: aL.sh, armR: aR.sh, elbowL: aL.el, elbowR: aR.el,
+      legL: lL.hip, legR: lR.hip, kneeL: lL.knee, kneeR: lR.knee };
+
+    // Soft contact shadow blob (grounds the character even where the
+    // directional shadow is soft/absent at night).
+    const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+    const ctx = cv.getContext("2d");
+    const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, "rgba(0,0,0,0.55)"); grad.addColorStop(0.65, "rgba(0,0,0,0.28)"); grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
+    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.62, 24),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+    blob.rotation.x = -Math.PI/2; blob.renderOrder = 2;
+    this.scene.add(blob); this._blob = blob;
+
     g.rotation.order = "YXZ"; // yaw (heading) then local pitch (swim lean)
     this.scene.add(g);
-    this.player = { group: g, pos: new THREE.Vector3(), heading: 0, speed: 0, walkCycle: 0, crouch: false, water: "dry", waterDepth: 0 };
+    this.player = { group: g, pos: new THREE.Vector3(), heading: 0, speed: 0, walkCycle: 0, crouch: false, crouchAmt: 0, water: "dry", waterDepth: 0, idleT: 0 };
   }
 
   _input(canvas) {
@@ -425,15 +494,60 @@ export class Engine {
     this._snapPlayerToGround();
     p.group.rotation.y = p.heading;
     if (p.water !== "swim") p.group.rotation.x = THREE.MathUtils.clamp(Math.atan(grade) * 0.55, -0.35, 0.45); // lean into hill
-    // Walk animation (procedural)
-    p.walkCycle += dt * (2.2 + Math.abs(p.speed) * 1.35) * (Math.abs(p.speed) > 0.15 && !p.blocked ? 1 : 0) * Math.sign(p.speed || 1);
-    const sw = Math.sin(p.walkCycle) * Math.min(0.65, Math.abs(p.speed) * 0.11);
-    this.parts.legL.rotation.x = sw; this.parts.legR.rotation.x = -sw;
-    this.parts.armL.rotation.x = -sw * 0.8; this.parts.armR.rotation.x = sw * 0.8;
+    // Procedural animation: jointed walk/run, crouch pose, swim crawl,
+    // idle breathing. Knees bend on the swing-through, elbows pump.
+    const moving = Math.abs(p.speed) > 0.15 && !p.blocked;
+    p.walkCycle += dt * (2.2 + Math.abs(p.speed) * 1.35) * (moving ? 1 : 0) * Math.sign(p.speed || 1);
+    p.idleT += dt;
+    const P = this.parts, amp = Math.min(0.68, Math.abs(p.speed) * 0.115);
+    const sw = Math.sin(p.walkCycle) * amp, sw2 = Math.sin(p.walkCycle + Math.PI) * amp;
+    const crouchTarget = p.crouch && p.water !== "swim" ? 1 : 0;
+    p.crouchAmt = lerp(p.crouchAmt || 0, crouchTarget, Math.min(1, dt * 7));
+    const cr = p.crouchAmt, breathe = Math.sin(p.idleT * 1.6) * (moving ? 0.25 : 1);
+    if (p.water === "swim") {
+      // Front crawl: arms windmill alternately, legs flutter, head up.
+      const c = p.walkCycle * 0.9;
+      P.armL.rotation.x = Math.sin(c) * 2.4 - 0.6; P.armR.rotation.x = Math.sin(c + Math.PI) * 2.4 - 0.6;
+      P.elbowL.rotation.x = -0.5 - Math.max(0, Math.cos(c)) * 0.7;
+      P.elbowR.rotation.x = -0.5 - Math.max(0, -Math.cos(c)) * 0.7;
+      P.legL.rotation.x = Math.sin(c * 2) * 0.35; P.legR.rotation.x = -Math.sin(c * 2) * 0.35;
+      P.kneeL.rotation.x = 0.25 + Math.max(0, Math.sin(c * 2)) * 0.3;
+      P.kneeR.rotation.x = 0.25 + Math.max(0, -Math.sin(c * 2)) * 0.3;
+      P.torso.rotation.x = 0; P.hips.position.y = 0.98; P.head.rotation.x = -0.55;
+    } else {
+      P.legL.rotation.x = sw - cr * 0.85; P.legR.rotation.x = sw2 - cr * 0.55;
+      // Knee bends most while that leg swings forward through the air.
+      P.kneeL.rotation.x = Math.max(0.04, -Math.sin(p.walkCycle - 0.7)) * amp * 1.15 + cr * 1.25;
+      P.kneeR.rotation.x = Math.max(0.04, Math.sin(p.walkCycle - 0.7)) * amp * 1.15 + cr * 0.95;
+      const armAmp = amp * (p.water === "wade" ? 0.45 : 0.85);
+      P.armL.rotation.x = -sw * 0.9 - cr * 0.35 + breathe * 0.015;
+      P.armR.rotation.x = -sw2 * 0.9 - cr * 0.35 - breathe * 0.015;
+      P.armL.rotation.z = -0.10 - (p.water === "wade" ? 0.35 : 0) - cr * 0.12;
+      P.armR.rotation.z =  0.10 + (p.water === "wade" ? 0.35 : 0) + cr * 0.12;
+      P.elbowL.rotation.x = -0.28 - Math.max(0, sw) * 0.55 - cr * 0.4;
+      P.elbowR.rotation.x = -0.28 - Math.max(0, sw2) * 0.55 - cr * 0.4;
+      P.torso.rotation.x = cr * 0.42 + Math.min(0.14, Math.abs(p.speed) * 0.016) + breathe * 0.012;
+      P.torso.rotation.y = Math.sin(p.walkCycle) * amp * 0.14;      // counter-rotation
+      P.hips.rotation.y = -Math.sin(p.walkCycle) * amp * 0.10;
+      P.hips.position.y = 0.98 - cr * 0.34;
+      P.head.rotation.x = -cr * 0.25 + breathe * 0.01;
+    }
+    // Head turns toward free-look direction (person looking around).
+    let lookDiff = ((this.camYaw - p.heading - Math.PI + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    P.head.rotation.y = lerp(P.head.rotation.y, THREE.MathUtils.clamp(-lookDiff, -0.85, 0.85), Math.min(1, dt * 6));
+    P.torso.scale.y = 1 + breathe * 0.008; // idle breathing
     p.group.position.y += p.water === "swim"
       ? Math.sin(p.walkCycle * 0.7) * 0.06
-      : Math.abs(Math.sin(p.walkCycle)) * 0.07 * Math.min(1, Math.abs(p.speed) / 4);
-    p.group.scale.y = p.crouch && p.water !== "swim" ? 0.78 : 1;
+      : Math.abs(Math.sin(p.walkCycle)) * 0.06 * Math.min(1, Math.abs(p.speed) / 4) * (1 - cr * 0.6);
+    p.group.scale.y = 1;
+    // Contact shadow follows on terrain (or water surface when swimming).
+    if (this._blob) {
+      const gy = p.water === "swim" ? this.heightfield.waterLevel + 0.02
+        : this.heightfield.heightAt(p.pos.x, p.pos.z) + 0.03;
+      this._blob.position.set(p.pos.x, gy, p.pos.z);
+      const bs = p.water === "swim" ? 1.5 : 1;
+      this._blob.scale.set(bs, bs * 1.25, 1);
+    }
     // Free-look (head turn): drag / Q,E (or , .) look left/right,
     // R,F (or PgUp/PgDn) look up/down — independent of movement facing.
     // Holds ~3.5s after last look input, then eases back behind character.

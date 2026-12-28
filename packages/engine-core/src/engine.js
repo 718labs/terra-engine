@@ -5,6 +5,7 @@ import { Clock, phaseForTime, formatTime, sunAngles } from "./clock.js";
 import { Heightfield, hash2, fbm, riverCenterX } from "./terrain.js";
 import { tankStep, angleLerp, waterMode, waterSpeedScale, slopeSpeedScale } from "./controls.js";
 import { TerraAudio } from "./audio.js";
+import { createBrain, stepGroup } from "@terra/engine-entities";
 
 const BIOME_COLORS = {
   river: [0.45, 0.42, 0.30], floodplain: [0.30, 0.48, 0.20], forest: [0.17, 0.34, 0.17],
@@ -753,6 +754,7 @@ export class Engine {
       const home = cfg.homeRange || { graze: [60, 180], drink: [190, 210], rest: [-40, 240], nest: [0, 300] };
       const ages = cfg.herd || ["adult"];
       const sp = SPECIES[cfg.species] || SPECIES.triceratops;
+      const adultIdx = ages.map((a, i) => a === "adult" ? i : -1).filter(i => i >= 0);
       const members = ages.map((age, i) => {
         const model = cfg.species === "triceratops"
           ? this._triceratopsModel(age, i + gi * 17)
@@ -760,9 +762,16 @@ export class Engine {
         this.scene.add(model.group);
         const baseRing = Math.max(2.2, Math.min(27, sp.len * 1.95));
         const ring = ages.length === 1 ? 0 : baseRing * (age === "adult" ? 1 : age === "juvenile" ? 0.6 : 0.35);
-        return { age, ...model, ring, slot: (i / ages.length) * Math.PI * 2,
-          pos: new THREE.Vector3(home.graze[0], 0, home.graze[1]), heading: i + gi,
-          phase: i * 1.7 + gi * 3.1, grazeT: 2 + i, headDown: 0, speed: 0 };
+        const slot = (i / ages.length) * Math.PI * 2;
+        // Start spread at formation offsets (not stacked on one point),
+        // each with its own behavior brain; young are tied to a mother.
+        return { age, ...model, ring, slot, bodyY: model.body.position.y,
+          motherIdx: age === "adult" || !adultIdx.length ? -1 : adultIdx[i % adultIdx.length],
+          brain: createBrain(i + gi * 31 + 7, age),
+          pos: new THREE.Vector3(home.graze[0] + Math.sin(slot) * ring, 0,
+                                 home.graze[1] + Math.cos(slot) * ring),
+          heading: slot + 1.2, phase: i * 1.7 + gi * 3.1, phaseSeed: i * 1.7 + gi * 3.1,
+          headDown: 0, speed: 0, state: "settle", headTarget: 0, lookYaw: 0, flick: 0 };
       });
       this.herds.push({ center: new THREE.Vector3(home.graze[0], 0, home.graze[1]),
         home, members, alarm: 0, behavior: "graze", target: home.graze,
@@ -1193,88 +1202,64 @@ export class Engine {
     if (herd._shadow !== shadow) { herd._shadow = shadow;
       for (const m of herd.members) m.group.traverse(o => { if (o.isMesh) o.castShadow = shadow; }); }
     const alarmR = sp.alarm || 20;
-    const threat = playerDist < alarmR || (playerDist < alarmR * 1.7 && Math.abs(p.speed) > 6);
+    const threat = playerDist < alarmR || (playerDist < alarmR * 1.7 && Math.abs(p.speed) > 6)
+      || (sp.predator && playerDist < 65); // predators notice you first
     herd.alarm = THREE.MathUtils.clamp(herd.alarm + (threat ? dt * 1.8 : -dt * 0.3), 0, 1);
-    // Group center ambles toward the rhythm place; rests at night.
+    // Anchor = the group's place for this phase. It ambles there at a
+    // purposeful pace and then stops; members travel in formation while it
+    // moves and feed/rest/socialise once it arrives (engine-entities
+    // stepGroup). No orbiting slots, no heading chase: that was the
+    // mindless spinning Akito saw in hc00009.
     const dx = target[0] - herd.center.x, dz = target[1] - herd.center.z;
     const dist = Math.hypot(dx, dz);
-    if (sp.flee && herd.alarm > 0.35 && playerDist < alarmR * 1.6) {
-      // Skittish species bolt away from the player, then settle.
-      const away = (sp.speed || 2) * 1.5 * dt, d = Math.max(1, playerDist);
-      herd.center.x += (herd.center.x - p.pos.x) / d * away;
-      herd.center.z += (herd.center.z - p.pos.z) / d * away;
-    } else if (sp.predator && herd.alarm > 0.5 && playerDist > 14 && playerDist < 60) {
-      // Predator investigates slowly. No attack, no death: close
-      // contact is a knockdown shove (collision below).
-      const d = Math.max(1, playerDist), step = Math.min(1.1, (sp.speed || 1.5) * 0.55) * dt;
-      herd.center.x += (p.pos.x - herd.center.x) / d * step;
-      herd.center.z += (p.pos.z - herd.center.z) / d * step;
-    } else if (dist > 6 && herd.alarm < 0.4) {
-      const step = Math.min(sp.speed || 1.25, dist * 0.05 + 0.25) * dt;
+    let anchorMoving = false;
+    if (herd.behavior === "soar") {
+      herd.center.x += dx * Math.min(1, dt * 0.04);
+      herd.center.z += dz * Math.min(1, dt * 0.04);
+    } else if (dist > Math.max(10, (sp.len || 4) * 1.3) && herd.alarm < 0.45) {
+      const step = (sp.speed || 1.25) * 0.55 * dt;
       herd.center.x += dx / dist * step; herd.center.z += dz / dist * step;
+      anchorMoving = true;
     }
-    // Soaring/flocking: center circles a thermal/canopy point.
-    if ((sp.soar || sp.flock) && (herd.behavior === "soar")) {
-      const tNow = performance.now() / 1000, R = sp.soar ? 130 : 55;
-      herd.center.x = target[0] + Math.sin(tNow * 0.045 + herd.members.length) * R;
-      herd.center.z = target[1] + Math.cos(tNow * 0.045 + herd.members.length) * R;
+    stepGroup(herd.members, { dt, behavior: herd.behavior, anchor: herd.center,
+      anchorMoving, player: { x: p.pos.x, z: p.pos.z }, alarm: herd.alarm, sp });
+    if (sp.flee && herd.alarm > 0.55) { // settle where the bolt took them
+      herd.center.x = herd.members.reduce((a, m) => a + m.pos.x, 0) / herd.members.length;
+      herd.center.z = herd.members.reduce((a, m) => a + m.pos.z, 0) / herd.members.length;
     }
     const t = performance.now() / 1000;
     for (const m of herd.members) {
-      // Slot around center: adults outer ring, young protected center.
-      // Alarm: adults face outward toward the player, ring tightens.
-      let slotAngle = m.slot + Math.sin(t * 0.05 + m.phase) * 0.35;
-      let ringR = m.ring * (herd.alarm > 0.4 && m.age === "adult" ? 0.82 : 1);
-      let tx = herd.center.x + Math.sin(slotAngle) * ringR;
-      let tz = herd.center.z + Math.cos(slotAngle) * ringR;
-      if (herd.behavior === "graze" && herd.alarm < 0.4) { // slow individual wander
-        tx += Math.sin(t * 0.11 + m.phase * 3) * 3.2;
-        tz += Math.cos(t * 0.09 + m.phase * 2) * 3.2;
-      }
-      const mx = tx - m.pos.x, mz = tz - m.pos.z, md = Math.hypot(mx, mz);
-      const maxSp = ((sp.speed || 1.4) * (m.age === "adult" ? 1 : 1.25)) * (herd.alarm > 0.4 ? 1.6 : 1);
-      const msp = md > 0.4 ? Math.min(maxSp, md * 0.55) : 0;
-      if (md > 0.4) {
-        m.pos.x += mx / md * msp * dt; m.pos.z += mz / md * msp * dt;
-        const desired = Math.atan2(-mx, -mz); // model front is -Z
-        m.heading = angleLerp(m.heading, desired, Math.min(1, dt * 1.6));
-      }
-      m.speed = lerp(m.speed, msp, Math.min(1, dt * 3));
-      // Alarm facing: adults turn horns toward the player.
-      if (herd.alarm > 0.4 && m.age === "adult") {
-        const face = Math.atan2(-(p.pos.x - m.pos.x), -(p.pos.z - m.pos.z));
-        m.heading = angleLerp(m.heading, face, Math.min(1, dt * 2.2));
-      }
       const gy = this.heightfield.heightAt(m.pos.x, m.pos.z);
       let alt = 0;
-      if (sp.soar && herd.behavior === "soar") alt = 52 + Math.sin(t * 0.3 + m.phase) * 7;
-      else if (sp.flock && herd.behavior === "soar") alt = 17 + Math.sin(t * 0.8 + m.phase) * 2.5;
+      if (sp.soar && herd.behavior === "soar") alt = 52 + Math.sin(t * 0.3 + m.phaseSeed) * 7;
+      else if (sp.flock && herd.behavior === "soar") alt = 17 + Math.sin(t * 0.8 + m.phaseSeed) * 2.5;
       else if (sp.flock && herd.behavior === "roost") alt = 9;
-      else if (herd.species === "gar") alt = Math.max(0, Math.sin(t * 1.4 + m.phase * 3)) ** 3 * 1.1 - 0.35;
+      else if (herd.species === "gar") alt = Math.max(0, Math.sin(t * 1.4 + m.phaseSeed * 3)) ** 3 * 1.1 - 0.35;
       else if (herd.species === "borealosuchus" && herd.behavior === "drink") alt = -0.32;
       m.group.position.set(m.pos.x, gy + alt, m.pos.z);
-      if (m.wings) { const flap = alt > 3 ? Math.sin(t * (sp.soar ? 1.1 : 7) + m.phase) * (sp.soar ? 0.10 : 0.65)
+      if (m.wings) { const flap = alt > 3 ? Math.sin(t * (sp.soar ? 1.1 : 7) + m.phaseSeed) * (sp.soar ? 0.10 : 0.65)
         : 1.15; // folded on ground
         m.wings[0].rotation.z = flap; m.wings[1].rotation.z = -flap; }
       m.group.rotation.y = m.heading;
-      // Animation: diagonal-pair leg swing, graze head-down, tail sway.
-      m.phase += dt * (1.1 + m.speed * 1.15);
-      const amp = Math.min(0.42, m.speed * 0.30);
+      // Legs move only when the animal actually moves, at a stride rate
+      // set by body size; a feeding animal stands with legs still.
+      m.phase += dt * m.speed * (2.4 / Math.max(0.7, (sp.len || 4) * m.scale));
+      const amp = Math.min(0.45, m.speed * 0.30);
       m.legs.forEach((leg, li) => {
         const ph = m.phase + (li === 0 || li === 3 ? 0 : Math.PI);
         leg.hip.rotation.x = Math.sin(ph) * amp;
         leg.knee.rotation.x = Math.max(0, -Math.cos(ph)) * amp * 0.7;
       });
-      m.grazeT -= dt;
-      if (m.grazeT < 0) m.grazeT = 3 + (Math.sin(m.phase * 7.3) * 0.5 + 0.5) * 5;
-      const wantDown = !sp.predator && !sp.soar && !sp.flock &&
-        (herd.behavior === "graze" || herd.behavior === "drink" || herd.behavior === "forage" || herd.behavior === "bask") &&
-        herd.alarm < 0.4 && m.speed < 0.5 && m.grazeT > 1.2 ? 1 : 0;
-      m.headDown = lerp(m.headDown, wantDown, Math.min(1, dt * 1.8));
-      m.neck.rotation.x = m.headDown * 0.62 - herd.alarm * 0.12;
-      m.head.rotation.y = Math.sin(t * 0.4 + m.phase) * 0.14 * (1 - m.headDown);
-      m.tail.rotation.y = Math.sin(t * 1.3 + m.phase * 2) * 0.28;
-      m.body.position.y = 1.72 + Math.sin(t * 1.1 + m.phase) * 0.02; // breathing
+      // Head: brain decides chew/scan/display; chewing adds a small bob,
+      // scans look around (or at you), flicks are ear/head micro-motion.
+      m.headDown = lerp(m.headDown, Math.max(-0.2, Math.min(1, m.headTarget || 0)), Math.min(1, dt * 1.6));
+      const chewBob = m.state === "chew" ? Math.sin(t * 2.1 + m.phaseSeed * 3) * 0.035 * m.headDown : 0;
+      m.neck.rotation.x = m.headDown * 0.62 - herd.alarm * 0.10 + chewBob;
+      m.head.rotation.y = (m.lookYaw || 0) + (m.flick || 0) * Math.sin(t * 21 + m.phaseSeed) * 0.16;
+      m.tail.rotation.y = Math.sin(t * (0.65 + m.speed * 0.45) + m.phaseSeed * 2)
+        * (0.13 + Math.min(0.18, m.speed * 0.07));
+      m.body.position.y = m.bodyY + Math.sin(t * 0.9 + m.phaseSeed) * 0.016 * m.scale
+        - (m.state === "rest" ? 0.05 * m.scale : 0); // breathing, settled at rest
       // Collision: solid animal, slide player around; too close = shove.
       const pd = Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z);
       const rr = Math.max(0.7, (sp.len || 8) * 0.30) * m.scale + 0.55;

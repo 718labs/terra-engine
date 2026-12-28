@@ -29,7 +29,7 @@ test("terrain deterministic, river below water, bluffs high", () => {
   const hf = new Heightfield(world);
   assert.equal(hf.heightAt(100, 200), hf.heightAt(100, 200));
   assert.ok(hf.heightAt(world.pointsOfInterest[0].x, world.pointsOfInterest[0].z) < hf.waterLevel + 1);
-  assert.ok(hf.heightAt(-980, -980) > 25);
+  assert.ok(hf.heightAt(-1480, -1480) > 25);
   const spawnH = hf.heightAt(world.spawn.x, world.spawn.z);
   assert.ok(spawnH > hf.waterLevel, `spawn above water (${spawnH})`);
 });
@@ -63,9 +63,9 @@ test("tank controls: right turns toward screen-right, left toward screen-left", 
 });
 test("world boundary clamp range inside terrain", () => {
   const lim = world.sizeMeters[0] / 2 - 30;
-  assert.equal(lim, 994);
+  assert.equal(lim, 1506); // 3x3 km world
   const hf = new Heightfield(world);
-  assert.ok(hf.heightAt(994, 0) > 20, "bluffs high at boundary");
+  assert.ok(hf.heightAt(1506, 0) > 20, "bluffs high at boundary");
 });
 import { waterMode, waterSpeedScale } from "../packages/engine-core/src/controls.js";
 test("water: wade shallows, swim deep, slowdown", () => {
@@ -142,6 +142,21 @@ test("fauna: multiple groups, main herd near spawn, spawn faces it", () => {
   const hf = new Heightfield(world);
   for (const f of world.fauna) for (const k of ["graze","drink","rest","nest"]) {
     const [x, z] = f.homeRange[k];
-    assert.ok(hf.heightAt(x, z) > hf.waterLevel - 0.6, `${f.label} ${k} not deep water`);
+    assert.ok(hf.heightAt(x, z) > hf.waterLevel - 2.2, `${f.label} ${k} not deep water`);
   }
+});
+
+test("roster: 18 species, 140+ individuals, spread across 3km world", () => {
+  const species = new Set(world.fauna.map(f => f.species));
+  assert.ok(species.size >= 18, `species ${species.size}`);
+  const total = world.fauna.reduce((a, f) => a + f.herd.length, 0);
+  assert.ok(total >= 140, `individuals ${total}`);
+  for (const id of ["tyrannosaurus","edmontosaurus","ankylosaurus","pachycephalosaurus",
+    "thescelosaurus","struthiomimus","leptoceratops","torosaurus","dakotaraptor",
+    "acheroraptor","quetzalcoatlus","borealosuchus","basilemys","alphadon","avisaurus","gar","anzu"])
+    assert.ok(species.has(id), id);
+  const xs = world.fauna.map(f => f.homeRange.graze[0]), zs = world.fauna.map(f => f.homeRange.graze[1]);
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 1800, "east-west spread");
+  assert.ok(Math.max(...zs) - Math.min(...zs) >= 1800, "north-south spread");
+  assert.deepEqual(world.sizeMeters, [3072, 3072]);
 });

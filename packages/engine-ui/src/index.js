@@ -15,6 +15,7 @@ export function createHud(root) {
       <div class="terra-saved" aria-hidden="true"></div>
       <button class="terra-map-btn" type="button" aria-label="Open field map (M)">🗺 Map</button>
       <button class="terra-help-btn" type="button" aria-label="How to play — controls help">?</button>
+      <button class="terra-mute-btn" type="button" aria-label="Toggle sound">🔊</button>
       <button class="terra-lamp" type="button" aria-pressed="false" aria-label="Toggle lamp (L)">Lamp</button>
       <div class="terra-actions">
         <button class="terra-act terra-interact" type="button" hidden>Use</button>
@@ -51,6 +52,7 @@ export function createHud(root) {
         <li><b>Interact</b> — when a prompt appears, tap Use (E)</li>
         <li><b>Map</b> — tap Map (top right) or press M. The arrow is you; named places appear as you discover them. No animal dots — follow track sign, rumbles, and the binoculars.</li>
         <li><b>Finding Triceratops</b> — fresh three-toed tracks lead northeast from where you started. They graze in the morning, drink at noon, rest in shade at dusk. More groups and lone adults live across the valley.</li>
+        <li><b>Sound</b> — starts on your first tap: footsteps, wind, birds, water, cave echo, dinosaur calls. Tap 🔊 to mute. Dinosaur voices are inference — closed-mouth booms like living archosaurs, not movie roars.</li>
         <li><b>This help</b> — tap the ? button any time</li>
       </ul>
       <h2>Your gear</h2>
@@ -64,6 +66,7 @@ export function createHud(root) {
 </div>
       <button type="button" class="terra-panel-close terra-customize-open">Customize your explorer</button>
       <button type="button" class="terra-panel-close terra-controls-ok">Got it — start exploring</button>
+      <button type="button" class="terra-panel-close terra-tips-replay">Replay quick tips</button>
     </div>
     <div class="terra-map" hidden role="dialog" aria-label="Field map">
       <button class="terra-view-close" type="button" data-close="map" aria-label="Close map">✕ Close</button>
@@ -74,11 +77,12 @@ export function createHud(root) {
     </div>
     <div class="terra-cust-stage" hidden><div class="terra-view-hint terra-cust-hint">Your explorer — drag to rotate. Changes preview live.</div></div>
     <div class="terra-customizer" hidden role="dialog" aria-label="Customize your explorer"></div>
+    <div class="terra-tip" hidden role="dialog" aria-label="Quick tips"></div>
     <div class="terra-stick" hidden><div class="terra-stick-base"></div><div class="terra-stick-knob"></div></div>`);
   const q = s => root.querySelector(s);
   // Engine registers one handler for view exits / shutter; panels can also
   // close themselves so the HUD never traps the player even unwired.
-  let closeHandler = null, shutterHandler = null, customizeHandler = null, custHandlers = {}, mapHandler = null;
+  let closeHandler = null, shutterHandler = null, customizeHandler = null, custHandlers = {}, mapHandler = null, muteHandler = null;
   const backdrop = q(".terra-backdrop");
   const syncBackdrop = () => {
     backdrop.hidden = q(".terra-inventory").hidden && q(".terra-journal").hidden;
@@ -110,6 +114,7 @@ export function createHud(root) {
     b.addEventListener("click", () => requestClose(b.dataset.close)));
   q(".terra-shutter").addEventListener("click", () => shutterHandler?.());
   q(".terra-controls-ok").addEventListener("click", () => requestClose("controls"));
+  q(".terra-tips-replay").addEventListener("click", () => { q(".terra-controls").hidden = true; hud.showTips(true); });
   { let rx = null;
     const stage = q(".terra-cust-stage");
     stage.addEventListener("pointerdown", e => { rx = e.clientX; stage.setPointerCapture(e.pointerId); });
@@ -125,6 +130,9 @@ export function createHud(root) {
     setShutterHandler(fn) { shutterHandler = fn; },
     setCustomizeHandler(fn) { customizeHandler = fn; },
     setMapHandler(fn) { mapHandler = fn; },
+    setMuteHandler(fn, muted) { muteHandler = fn;
+      q(".terra-mute-btn").textContent = muted ? "🔇" : "🔊";
+      q(".terra-mute-btn").setAttribute("aria-pressed", muted ? "true" : "false"); },
     mapOpen() { return !q(".terra-map").hidden; },
     setMapOpen(on) { q(".terra-map").hidden = !on;
       q(".terra-map-btn").classList.toggle("on", !!on);
@@ -223,6 +231,36 @@ export function createHud(root) {
       panel.hidden = false;
     },
     showControls() { q(".terra-controls").hidden = false; },
+    // First-run tooltips: brief, dismissible, anchored to real buttons.
+    showTips(force = false) {
+      try { if (!force && localStorage.getItem("terra-tips-seen")) return; } catch {}
+      const steps = [
+        { sel: ".terra-mute-btn", text: "🔊 Sound is on — footsteps, wind, birds, and dinosaur calls. Tap here to mute. (Safari: sound starts on your first tap.)" },
+        { sel: ".terra-hotbar", text: "Your gear: Binoculars to scout far ahead, Camera for photos, Lamp for caves and night, Journal for sketches. Tap one to use it." },
+        { sel: ".terra-map-btn", text: "Lost? Tap Map. The arrow is you, the dotted line is Triceratops track sign. No animal dots — tracking is the game." },
+        { sel: ".terra-help-btn", text: "Every view has a ✕ Close button — or tap the gear again, or press Esc — to get back to exploring. Tap ? any time to reopen help." },
+      ];
+      const tip = q(".terra-tip"); let i = 0;
+      const done = () => { tip.hidden = true;
+        try { localStorage.setItem("terra-tips-seen", "1"); } catch {} };
+      const draw = () => {
+        const st = steps[i], target = q(st.sel);
+        tip.innerHTML = `<div class="terra-tip-count">TIP ${i + 1} OF ${steps.length}</div>
+          <p>${st.text}</p><div class="terra-tip-btns">
+          <button type="button" class="terra-tip-skip">Skip tips</button>
+          <button type="button" class="terra-tip-next">${i === steps.length - 1 ? "Start exploring" : "Next"}</button></div>`;
+        tip.hidden = false;
+        const r = target?.getBoundingClientRect();
+        if (r) {
+          const below = r.top < innerHeight / 2;
+          tip.style.left = Math.max(10, Math.min(innerWidth - 300, r.left + r.width / 2 - 140)) + "px";
+          tip.style.top = (below ? r.bottom + 12 : Math.max(10, r.top - 190)) + "px";
+        }
+        tip.querySelector(".terra-tip-next").addEventListener("click", () => { i++; i >= steps.length ? done() : draw(); });
+        tip.querySelector(".terra-tip-skip").addEventListener("click", done);
+      };
+      draw();
+    },
     hideControls() { q(".terra-controls").hidden = true; },
     controlsOpen() { return !q(".terra-controls").hidden; },
     setClock(phase, time, day) {
@@ -315,6 +353,11 @@ export function createHud(root) {
   q(".terra-inv-btn").addEventListener("click", () => hud.toggleInventory());
   q(".terra-help-btn").addEventListener("click", () => hud.showControls());
   q(".terra-map-btn").addEventListener("click", () => mapHandler ? mapHandler() : hud.setMapOpen(!hud.mapOpen()));
+  q(".terra-mute-btn").addEventListener("click", () => {
+    const m = muteHandler ? muteHandler() : false;
+    q(".terra-mute-btn").textContent = m ? "🔇" : "🔊";
+    q(".terra-mute-btn").setAttribute("aria-pressed", m ? "true" : "false");
+  });
   // First run: show the controls card once. ? reopens it any time.
   try {
     if (!localStorage.getItem("terra-controls-seen")) {

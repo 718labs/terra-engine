@@ -1121,14 +1121,30 @@ export class Engine {
             const dx = b.x - o.x, dy = b.y - o.y, dz = b.z - o.z, d2 = dx * dx + dy * dy + dz * dz;
             if (d2 < 30) { n++; ax += o.vx; ay += o.vy; az += o.vz; cx += o.x; cy += o.y; cz += o.z;
               if (d2 < 6.5 && d2 > 0.01) { const w = 1 / d2; sx += dx * w; sy += dy * w; sz += dz * w; } } }
+          // Scatter first (random burst), then regroup behind the leader
+          // (bird 0) and follow it in one direction until they disappear.
+          const leader = B[0];
+          if (b !== leader && sl.flush.age > 1.1) {
+            b.lx = leader.lx; b.lz = leader.lz;
+          }
           const dl = Math.hypot(b.lx - b.x, b.lz - b.z);
           const groundY = this.heightfield.heightAt(b.x, b.z);
           const targetY = dl > 70 ? groundY + 16 + b.wob * 5 : this.heightfield.heightAt(b.lx, b.lz) + 2;
           let gx = (b.lx - b.x) / Math.max(1, dl) * b.cruise, gz = (b.lz - b.z) / Math.max(1, dl) * b.cruise;
           let gy2 = Math.max(-3.2, Math.min(4.2, (targetY - b.y) * 0.35));
-          if (n) { gx += (ax / n - b.vx) * 0.35 + (cx / n - b.x) * 0.05;
-                   gy2 += (ay / n - b.vy) * 0.3 + (cy / n - b.y) * 0.05;
-                   gz += (az / n - b.vz) * 0.35 + (cz / n - b.z) * 0.05; }
+          if (n) { const regroup = sl.flush.age > 1.1 ? 1 : 0.35;
+            gx += (ax / n - b.vx) * regroup + (cx / n - b.x) * 0.08;
+            gy2 += (ay / n - b.vy) * 0.5 + (cy / n - b.y) * 0.08;
+            gz += (az / n - b.vz) * regroup + (cz / n - b.z) * 0.08; }
+          if (b !== leader && sl.flush.age > 1.1) {
+            // Trail the leader at a personal offset, matching its heading.
+            const back = 4 + (i % 6) * 2.2, side = ((i % 5) - 2) * 2.4;
+            const lv = Math.hypot(leader.vx, leader.vz) || 1;
+            const fx = leader.vx / lv, fz = leader.vz / lv;
+            gx += (leader.x - fx * back - fz * side - b.x) * 0.55;
+            gz += (leader.z - fz * back + fx * side - b.z) * 0.55;
+            gy2 += (leader.y - b.y) * 0.4;
+          }
           b.vx += (gx - b.vx) * Math.min(1, dt * 0.9) + sx * dt * 14;
           b.vy += (gy2 - b.vy) * Math.min(1, dt * 1.4) + sy * dt * 10
             + Math.sin(sl.t * b.wob * 2.1 + b.ph) * dt * 1.6;

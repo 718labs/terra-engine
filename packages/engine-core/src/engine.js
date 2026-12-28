@@ -69,7 +69,7 @@ export class Engine {
     this.spawn = world.spawn || { x: 0, z: 300, heading: 0 };
     this.player.pos.set(this.spawn.x, 0, this.spawn.z);
     this.player.heading = THREE.MathUtils.degToRad(this.spawn.heading || 0);
-    this.camYaw = this.player.heading + Math.PI; this.camPitch = 0.30; this.pitchOffset = 0; this.camDist = 10;
+    this.camYaw = this.player.heading + Math.PI; this.camPitch = 0.30; this.pitchOffset = 0; this.lookTimer = 0; this.camDist = 10;
     if (params.reset && saveSystem) saveSystem.clear();
     const saved = (!params.reset && params.time == null && saveSystem) ? saveSystem.load() : null;
     if (saved?.core) {
@@ -253,6 +253,19 @@ export class Engine {
       rocks, s => s.h + 0.3 * s.s,
       (s, c) => c.setHSL(0.07 + hash2(s.x, s.z) * 0.05, 0.12 + hash2(s.z, s.x) * 0.18, 0.34 + hash2(s.x, s.z) * 0.24));
     this.vegCounts = { broadleaf: broad.length, conifer: con.length, ferns: ferns.length, cycads: cycads.length, bushes: bushes.length, snags: snags.length, reeds: reeds.length, rocks: rocks.length };
+    // Collision (Dec 28 playtest): spatial hash, circle colliders for
+    // trunks/boulders with slide-around; ferns/bushes soft pass-through.
+    this.colliders = [];
+    const addCol = (spots, r) => spots.forEach(s => this.colliders.push({ x: s.x, z: s.z, r: r * s.s }));
+    addCol(broad, 0.62); addCol(con, 0.55); addCol(cycads, 0.48); addCol(snags, 0.42); addCol(rocks, 1.05);
+    this.softSpots = [];
+    ferns.forEach(s => this.softSpots.push({ x: s.x, z: s.z, r: 1.3 * s.s }));
+    bushes.forEach(s => this.softSpots.push({ x: s.x, z: s.z, r: 1.1 * s.s }));
+    const CELL = 8; this._cell = CELL;
+    const hash = list => { const m = new Map();
+      for (const c of list) { const key = Math.floor(c.x / CELL) + "," + Math.floor(c.z / CELL);
+        if (!m.has(key)) m.set(key, []); m.get(key).push(c); } return m; };
+    this._colHash = hash(this.colliders); this._softHash = hash(this.softSpots);
   }
 
   _buildPlayer() {
@@ -285,7 +298,8 @@ export class Engine {
     this.keys = new Set(); this.joy = { x: 0, y: 0, active: false, id: null };
     this.look = { id: null, lx: 0, ly: 0 };
     addEventListener("keydown", e => {
-      if (e.code.startsWith("Arrow")) e.preventDefault();
+      if (e.code.startsWith("Arrow") || e.code.startsWith("Page")) e.preventDefault();
+      if (e.code === "KeyV" || e.code === "Home") this.resetLook();
       this.keys.add(e.code); if (e.code === "KeyC") this.player.crouch = !this.player.crouch;
     });
     addEventListener("keyup", e => this.keys.delete(e.code));
@@ -296,7 +310,12 @@ export class Engine {
       if (e.pointerType === "touch" && e.clientX < innerWidth * 0.45 && !this.joy.active) {
         this.joy.active = true; this.joy.id = e.pointerId; this.joy.ox = e.clientX; this.joy.oy = e.clientY;
         if (stick) { stick.hidden = false; stick.style.left = (e.clientX - 55) + "px"; stick.style.top = (e.clientY - 55) + "px"; }
-      } else { this.look.id = e.pointerId; this.look.lx = e.clientX; this.look.ly = e.clientY; }
+      } else {
+        const now = performance.now();
+        if (now - (this.look.lastTap || 0) < 350) this.resetLook();
+        this.look.lastTap = now;
+        this.look.id = e.pointerId; this.look.lx = e.clientX; this.look.ly = e.clientY;
+      }
     });
     canvas.addEventListener("pointermove", e => {
       if (this.joy.active && e.pointerId === this.joy.id) {
@@ -306,7 +325,7 @@ export class Engine {
         const knob = stick?.querySelector(".terra-stick-knob");
         if (knob) knob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
       } else if (e.pointerId === this.look.id) {
-        this.camYaw -= (e.clientX - this.look.lx) * 0.0052;
+        this.camYaw -= (e.clientX - this.look.lx) * 0.0052; this.lookTimer = 3.5; // free-look hold
         this.pitchOffset = THREE.MathUtils.clamp((this.pitchOffset || 0) + (e.clientY - this.look.ly) * 0.004, -0.55, 0.85); // manual look up/down, eases back
         this.look.lx = e.clientX; this.look.ly = e.clientY;
       }
@@ -321,6 +340,31 @@ export class Engine {
     }, { passive: true });
     this.camDist = 11;
   }
+
+  _nearby(hash, x, z) {
+    const out = [], cx = Math.floor(x / this._cell), cz = Math.floor(z / this._cell);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const list = hash.get((cx + i) + "," + (cz + j)); if (list) out.push(...list);
+    }
+    return out;
+  }
+  _collide() {
+    const p = this.player, pr = 0.45;
+    p.colliding = false;
+    for (const c of this._nearby(this._colHash, p.pos.x, p.pos.z)) {
+      const dx = p.pos.x - c.x, dz = p.pos.z - c.z, rr = c.r + pr;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < rr * rr && d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        p.pos.x = c.x + dx / d * rr; p.pos.z = c.z + dz / d * rr; // slide around
+        p.colliding = true;
+      }
+    }
+    p.softSlow = this._nearby(this._softHash, p.pos.x, p.pos.z)
+      .some(c => Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.r);
+  }
+
+  resetLook() { this.lookTimer = 0; this.pitchOffset = 0; this._resettingLook = true; }
 
   _snapPlayerToGround() {
     // No walking on water (Dec 28 playtest): feet follow terrain under
@@ -351,7 +395,7 @@ export class Engine {
     fwd = THREE.MathUtils.clamp(fwd, -1, 1);
     const run = k.has("ShiftLeft") || k.has("ShiftRight") || fwd > 0.92;
     const baseSpeed = p.crouch && p.water !== "swim" ? 2.0 : run ? 8.5 : 4.6;
-    const maxSpeed = baseSpeed * waterSpeedScale(p.waterDepth || 0);
+    const maxSpeed = baseSpeed * waterSpeedScale(p.waterDepth || 0) * (p.softSlow ? 0.72 : 1); // ferns/bushes rustle-slow
     if (Math.abs(turn) > 0.04) p.heading = tankStep(p.heading, turn, dt, p.crouch ? 1.4 : 1.9);
     // Slope ahead (signed by movement direction): climb slower, too steep
     // blocks. No treadmill: blocked/clamped movement zeroes speed + anim.
@@ -374,6 +418,7 @@ export class Engine {
     const lim = this.heightfield.size / 2 - 30;
     p.pos.x = THREE.MathUtils.clamp(p.pos.x, -lim, lim);
     p.pos.z = THREE.MathUtils.clamp(p.pos.z, -lim, lim);
+    this._collide();
     const moved = Math.hypot(p.pos.x - prevX, p.pos.z - prevZ);
     p.blocked = Math.abs(fwd) > 0.04 && moved < Math.abs(p.speed) * dt * 0.25;
     if (p.blocked) p.speed = lerp(p.speed, 0, Math.min(1, dt * 10));
@@ -389,14 +434,29 @@ export class Engine {
       ? Math.sin(p.walkCycle * 0.7) * 0.06
       : Math.abs(Math.sin(p.walkCycle)) * 0.07 * Math.min(1, Math.abs(p.speed) / 4);
     p.group.scale.y = p.crouch && p.water !== "swim" ? 0.78 : 1;
-    // Camera re-aligns behind facing while turning/moving (drag-look orbits
-    // temporarily; it does not fight the player while the drag is held).
+    // Free-look (head turn): drag / Q,E (or , .) look left/right,
+    // R,F (or PgUp/PgDn) look up/down — independent of movement facing.
+    // Holds ~3.5s after last look input, then eases back behind character.
+    // V / Home / double-tap resets immediately.
+    let lookTurn = 0, lookPitch = 0;
+    if (k.has("KeyQ") || k.has("Comma")) lookTurn += 1;   // look left
+    if (k.has("KeyE") || k.has("Period")) lookTurn -= 1;  // look right
+    if (k.has("KeyR") || k.has("PageUp")) lookPitch -= 1; // look up
+    if (k.has("KeyF") || k.has("PageDown")) lookPitch += 1; // look down
+    if (lookTurn || lookPitch) {
+      this.camYaw += lookTurn * 1.7 * dt;
+      this.pitchOffset = THREE.MathUtils.clamp((this.pitchOffset || 0) + lookPitch * 1.1 * dt, -0.55, 0.85);
+      this.lookTimer = 3.5; this._resettingLook = false;
+    }
+    if (this.lookTimer > 0) this.lookTimer -= dt;
     const active = Math.abs(turn) > 0.04 || Math.abs(fwd) > 0.04;
-    if (active && this.look.id == null)
-      this.camYaw = angleLerp(this.camYaw, p.heading + Math.PI, dt * 5);
+    if ((active || this._resettingLook) && this.look.id == null && this.lookTimer <= 0) {
+      this.camYaw = angleLerp(this.camYaw, p.heading + Math.PI, dt * (this._resettingLook ? 7 : 2.2));
+      if (Math.abs(((this.camYaw - p.heading - Math.PI + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.02) this._resettingLook = false;
+    }
     // Camera follow. Pitch follows terrain slope (look up uphill, down
     // downhill) smoothly; manual drag pitch eases back while moving.
-    if (active && this.look.id == null) this.pitchOffset = lerp(this.pitchOffset || 0, 0, Math.min(1, dt * 0.7));
+    if ((active || this._resettingLook) && this.look.id == null && this.lookTimer <= 0) this.pitchOffset = lerp(this.pitchOffset || 0, 0, Math.min(1, dt * 1.2));
     const slopePitch = Math.atan(p.grade || 0) * 0.5;
     this._effPitch = lerp(this._effPitch ?? this.camPitch,
       THREE.MathUtils.clamp(this.camPitch + (this.pitchOffset || 0) - slopePitch, -0.25, 1.15),

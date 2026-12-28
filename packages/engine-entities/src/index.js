@@ -210,11 +210,13 @@ export function stepGroup(members, ctx) {
     b.head = 0; b.lookYaw *= Math.max(0, 1 - dt * 2);
 
     if (mode === "soar") {
-      const R = Math.max(18, m.ring + 26), w = baseSpeed * 2.2 / R;
-      b.orbit += w * dt;
-      const nx = anchor.x + Math.cos(b.orbit) * R, nz = anchor.z + Math.sin(b.orbit) * R;
-      m.heading = turnToward(m.heading, headingFor(nx - m.pos.x, nz - m.pos.z), 0.55, dt);
-      m.pos.x = nx; m.pos.z = nz; m.speed = baseSpeed * 2.2;
+      // Fly place to place: formation slot around the moving anchor
+      // (engine routes it between home points). No orbiting/bobbing.
+      const tx = anchor.x + Math.sin(m.slot) * m.ring * 0.7;
+      const tz = anchor.z + Math.cos(m.slot) * m.ring * 0.7;
+      b.state = "soar";
+      moveToward(m, members, tx, tz, baseSpeed * 2.6, dt, sp, 2.5);
+      if (m.speed < baseSpeed * 0.8) m.speed = baseSpeed * 0.8; // stay airborne
     } else if (mode === "flee") {
       const away = Math.atan2(m.pos.x - player.x, m.pos.z - player.z);
       const tx = m.pos.x + Math.sin(away) * 46 + Math.cos(m.slot) * m.ring * 0.4;
@@ -336,7 +338,7 @@ export function stepGroup(members, ctx) {
     }
     // Invariant guard: a stationary animal's heading cannot rotate,
     // except a slow deliberate turn (stepping). Enforced, not hoped for.
-    if (mode !== "soar") {
+    if (true) {
       const moved = Math.hypot(m.pos.x - prevX, m.pos.z - prevZ) / Math.max(dt, 1e-4);
       const dh = wrapAngle(m.heading - prevHeading);
       if (moved < 0.12 && !m.turning) m.heading = prevHeading;

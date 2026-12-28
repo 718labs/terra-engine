@@ -1561,8 +1561,20 @@ export class Engine {
     const dist = Math.hypot(dx, dz);
     let anchorMoving = false;
     if (herd.behavior === "soar") {
-      herd.center.x += dx * Math.min(1, dt * 0.04);
-      herd.center.z += dz * Math.min(1, dt * 0.04);
+      // Fly place to place: route between home points; on arrival pick
+      // the next point (graze/drink/nest/rest) and head there.
+      if (dist < 26) {
+        const pts = [herd.home.graze, herd.home.drink, herd.home.nest, herd.home.rest].filter(Boolean);
+        herd._soarIdx = ((herd._soarIdx || 0) + 1) % pts.length;
+        herd._soarTarget = pts[herd._soarIdx];
+      }
+      const st = herd._soarTarget || target;
+      const sdx = st[0] - herd.center.x, sdz = st[1] - herd.center.z;
+      const sd = Math.hypot(sdx, sdz) || 1;
+      const step = (sp.speed || 2.4) * 2.1 * dt;
+      herd.center.x += sdx / sd * Math.min(step, sd);
+      herd.center.z += sdz / sd * Math.min(step, sd);
+      anchorMoving = true;
     } else if (dist > Math.max(4, (sp.len || 4) * (herd.behavior === "drink" ? 0.7 : 1.3)) && herd.alarm < 0.45) {
       const step = (sp.speed || 1.25) * 0.55 * dt;
       let nx = herd.center.x + dx / dist * step, nz = herd.center.z + dz / dist * step;
@@ -1594,12 +1606,13 @@ export class Engine {
       let alt = 0;
       if (sp.soar && herd.behavior === "soar") alt = 52 + Math.sin(t * 0.3 + m.phaseSeed) * 7;
       else if (sp.flock && herd.behavior === "soar") alt = 17 + Math.sin(t * 0.8 + m.phaseSeed) * 2.5;
-      else if (sp.flock && herd.behavior === "roost") alt = 9;
+      else if (sp.flock && herd.behavior === "roost") alt = 6.5; // perched in canopy, still
       else if (herd.species === "gar") alt = Math.max(0, Math.sin(t * 1.4 + m.phaseSeed * 3)) ** 3 * 1.1 - 0.35;
       else if (herd.species === "borealosuchus" && herd.behavior === "drink") alt = -0.32;
       m.group.position.set(m.pos.x, gy + alt, m.pos.z);
-      if (m.wings) { const flap = alt > 3 ? Math.sin(t * (sp.soar ? 1.1 : 7) + m.phaseSeed) * (sp.soar ? 0.10 : 0.65)
-        : 1.15; // folded on ground
+      if (m.wings) { const flying = herd.behavior === "soar";
+        const flap = flying ? Math.sin(t * (sp.soar ? 1.1 : 7) + m.phaseSeed) * (sp.soar ? 0.10 : 0.65)
+        : 1.15; // folded when perched/roosting/on ground — no floating flap
         m.wings[0].rotation.z = flap; m.wings[1].rotation.z = -flap; }
       m.group.rotation.y = m.heading;
       // Legs move only when the animal actually moves, at a stride rate
@@ -1633,7 +1646,7 @@ export class Engine {
       m.head.rotation.y = (m.lookYaw || 0) + (m.flick || 0) * Math.sin(t * 21 + m.phaseSeed) * 0.16;
       m.tail.rotation.y = Math.sin(t * (0.65 + m.speed * 0.45) + m.phaseSeed * 2)
         * (0.13 + Math.min(0.18, m.speed * 0.07));
-      m.body.position.y = m.bodyY + Math.sin(t * 0.9 + m.phaseSeed) * 0.016 * m.scale
+      m.body.position.y = m.bodyY + Math.sin(t * 0.9 + m.phaseSeed) * (herd.behavior === "roost" ? 0.004 : 0.016) * m.scale
         + Math.abs(Math.sin(m.phase)) * gait.bob * sf * m.scale
         - (m.state === "rest" ? gait.settle * m.scale : 0); // breathing, settled at rest
       // Collision: solid animal, slide player around; too close = shove.

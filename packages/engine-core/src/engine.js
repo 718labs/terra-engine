@@ -176,14 +176,27 @@ export class Engine {
     // down further if frames still come back white.
     this.quality = this._detectQuality(params);
     const q = this.quality;
+    // Desktop Safari (hc00017 still solid green, HUD+sound fine): plain
+    // mode from the first frame — no custom shaders, no MSAA, opaque
+    // canvas, preserveDrawingBuffer so frames composite reliably and
+    // the watchdog can actually read pixels back on WebKit.
+    this._safariPlain = q.reason === "safari-desktop";
     this.renderer = new THREE.WebGLRenderer({ canvas,
-      antialias: q.tier === "high", powerPreference: q.tier === "low" ? "low-power" : "high-performance",
+      antialias: q.tier === "high" && !this._safariPlain,
+      alpha: false, stencil: false,
+      preserveDrawingBuffer: this._safariPlain,
+      powerPreference: this._safariPlain ? "default" : q.tier === "low" ? "low-power" : "high-performance",
       failIfMajorPerformanceCaveat: false });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.pixelRatio));
     this.renderer.setClearColor(0x87b5d9, 1); // never white, even if a shader dies
-    this.renderer.shadowMap.enabled = q.shadows > 0;
+    this.renderer.shadowMap.enabled = q.shadows > 0 && !this._safariPlain;
     this.renderer.shadowMap.type = q.tier === "high" ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this._glInfo = this._probeGL();
+    this._lastError = "";
+    addEventListener("error", e => {
+      this._lastError = String(e.message || e.error || "unknown error").slice(0, 160);
+      if (this._safariPlain) this._safariDiag();
+    });
     canvas.addEventListener("webglcontextlost", e => {
       e.preventDefault();
       this._glDiagnostic("Graphics context lost — the GPU ran out of room. " +
@@ -204,7 +217,7 @@ export class Engine {
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, q.tier === "low" ? 1800 : 4000);
 
     this.sun = new THREE.DirectionalLight(0xffffff, 2.6);
-    this.sun.castShadow = true;
+    this.sun.castShadow = !this._safariPlain;
     this.sun.shadow.mapSize.set(q.shadows || 512, q.shadows || 512);
     Object.assign(this.sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 600 });
     this.sun.shadow.bias = -0.0006;
@@ -380,9 +393,11 @@ export class Engine {
       // Solid-color frame (desktop Safari green screen, hc00016): every
       // sample near-identical = nothing real drew. All-zero samples mean
       // the buffer was already cleared (Safari) — not evidence, ignore.
-      const solid = pts.some(p => p[0] + p[1] + p[2] > 0) &&
+      const allZero = pts.every(p => p[0] + p[1] + p[2] === 0);
+      const solid = (allZero && this._safariPlain) ||
+        (pts.some(p => p[0] + p[1] + p[2] > 0) &&
         pts.every(p => Math.abs(p[0]-pts[0][0]) < 6 && Math.abs(p[1]-pts[0][1]) < 6 &&
-                       Math.abs(p[2]-pts[0][2]) < 6);
+                       Math.abs(p[2]-pts[0][2]) < 6));
       this._glSample = { white, n, solid };
       if (white < n && !solid) { this._glOk = true; return; } // a real frame rendered
       this._glWhite = (this._glWhite || 0) + 1;
@@ -413,6 +428,24 @@ export class Engine {
     }
   }
 
+  _safariDiag() {
+    try {
+      let el = document.getElementById("terra-safari-diag");
+      if (!el) {
+        el = document.createElement("div"); el.id = "terra-safari-diag";
+        el.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:9998;max-width:92vw;" +
+          "background:rgba(20,26,18,.92);color:#f3ecd9;border:1px solid #e8b34b;border-radius:10px;" +
+          "padding:8px 11px;font:600 12px/1.45 ui-monospace,monospace;pointer-events:none";
+        document.body.appendChild(el);
+      }
+      const gl = this.renderer.getContext(), c = this.renderer.domElement;
+      el.textContent = `hc18 safari-plain tier=${this.quality.tier} buffer=${gl.drawingBufferWidth}x${gl.drawingBufferHeight}` +
+        ` css=${c.clientWidth}x${c.clientHeight} dpr=${devicePixelRatio}` +
+        ` frames=${this._frames || 0} calls=${this.renderer.info.render.calls}` +
+        ` gl=${this._glInfo?.version || "?"} gpu=${this._glInfo?.renderer || "?"}` +
+        (this._lastError ? ` err=${this._lastError}` : "");
+    } catch {}
+  }
   resize() {
     const w = innerWidth, h = innerHeight;
     this.renderer.setSize(w, h, false);
@@ -421,7 +454,10 @@ export class Engine {
 
   _buildSky() {
     const geo = new THREE.SphereGeometry(2600, 24, 14);
-    this.skyMat = new THREE.ShaderMaterial({
+    if (this._safariPlain) {
+      this.skyMat = new THREE.MeshBasicMaterial({ color: 0x6fa8d8, side: THREE.BackSide, fog: false });
+      this.sky = new THREE.Mesh(geo, this.skyMat); this.scene.add(this.sky);
+    } else this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { top: { value: new THREE.Color(0x3f83d6) }, hor: { value: new THREE.Color(0xbfe0f2) } },
       vertexShader: "varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
@@ -429,7 +465,7 @@ export class Engine {
         void main(){ float t=pow(clamp(normalize(vP).y,0.0,1.0),0.55);
         gl_FragColor=vec4(mix(hor,top,t),1.0); }`,
     });
-    this.sky = new THREE.Mesh(geo, this.skyMat); this.scene.add(this.sky);
+    if (!this._safariPlain) { this.sky = new THREE.Mesh(geo, this.skyMat); this.scene.add(this.sky); }
     // Stars
     const n = 900, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -916,7 +952,9 @@ export class Engine {
 
   _buildWater() {
     const size = this.heightfield.size;
-    this.waterMat = new THREE.ShaderMaterial({
+    this.waterMat = this._safariPlain
+      ? new THREE.MeshBasicMaterial({ color: 0x2e6f8e, transparent: true, opacity: 0.8 })
+      : new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: { t: { value: 0 }, color: { value: new THREE.Color(0x2e6f8e) }, opacity: { value: 0.78 } },
       vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
@@ -933,6 +971,7 @@ export class Engine {
   // Vertex-shader wind sway for instanced foliage: phase from instance
   // position, amplitude grows with local height and gust strength.
   _windSway(mat, amp) {
+    if (this._safariPlain) return mat; // no shader injection on desktop Safari
     if (!this._windUniforms) this._windUniforms = {
       uWindTime: { value: 0 }, uWindGust: { value: 0.25 } };
     const uniforms = this._windUniforms;
@@ -3803,8 +3842,8 @@ export class Engine {
     const sky = skyAt(elevation);
     const cloud = this.weather?.cloud || 0;
     const grey = new THREE.Color(elevation < -0.05 ? 0x27334a : 0x8fa3b5);
-    this.skyMat.uniforms.top.value.copy(sky.top).lerp(grey, cloud * 0.75);
-    this.skyMat.uniforms.hor.value.copy(sky.hor).lerp(grey, cloud * 0.65);
+    if (this.skyMat.uniforms) { this.skyMat.uniforms.top.value.copy(sky.top).lerp(grey, cloud * 0.75);
+    this.skyMat.uniforms.hor.value.copy(sky.hor).lerp(grey, cloud * 0.65); } else this.skyMat.color.copy(sky.top);
     this.scene.fog.color.copy(sky.fog).lerp(grey, cloud * 0.7);
     const riverFog = this.weather?.riverFog || 0, haze = this.weather?.haze || 0;
     const flash = (this.weather?.flash || 0) * (1 - (this.caveDark || 0));
@@ -3813,8 +3852,8 @@ export class Engine {
     if (riverFog > 0.02) this.scene.fog.color.lerp(new THREE.Color(0xe4ecec), riverFog * 0.55);
     if (haze > 0.02) this.scene.fog.color.lerp(new THREE.Color(0xeeddba), haze * 0.4);
     if (flash > 0.02) {
-      this.skyMat.uniforms.top.value.lerp(new THREE.Color(0xcdd9f2), flash * 0.75);
-      this.skyMat.uniforms.hor.value.lerp(new THREE.Color(0xe6edfb), flash * 0.85);
+      if (this.skyMat.uniforms) { this.skyMat.uniforms.top.value.lerp(new THREE.Color(0xcdd9f2), flash * 0.75);
+      this.skyMat.uniforms.hor.value.lerp(new THREE.Color(0xe6edfb), flash * 0.85); }
       this.scene.fog.color.lerp(new THREE.Color(0xdfe8f8), flash * 0.7);
     }
     const p = this.player.pos;
@@ -3842,7 +3881,7 @@ export class Engine {
     this.sunBall.material.color.copy(sky.sun);
     this.moonBall.position.set(c.x - sunDir.x * 2200, c.y + Math.max(0.25, -elevation) * 1500, c.z - sunDir.z * 2200);
     this.moonBall.visible = elevation < 0.12 && dark < 0.5;
-    this.waterMat.uniforms.color.value.copy(sky.top).lerp(new THREE.Color(0x1d4e63), 0.55);
+    if (this.waterMat.uniforms) this.waterMat.uniforms.color.value.copy(sky.top).lerp(new THREE.Color(0x1d4e63), 0.55);
     if (this.hud) {
       this.hud.setClock(this.clock.phase, formatTime(t), this.clock.day);
       this.hud.setHeading(THREE.MathUtils.radToDeg(Math.atan2(Math.sin(this.player.heading), -Math.cos(this.player.heading)))); // bearing: N=-z, E=+x
@@ -3850,6 +3889,8 @@ export class Engine {
   }
 
   start() {
+    if (this._safariPlain) { this.resize(); this.renderer.render(this.scene, this.camera); this._safariDiag();
+      setTimeout(() => this._safariDiag(), 2500); }
     this._last = performance.now(); this._frames = 0; this._fpsT = 0; this.fps = 0;
     const loop = now => {
       requestAnimationFrame(loop);
@@ -3916,7 +3957,7 @@ export class Engine {
       this._updateWeather(dt); this._updateNestSeason(dt);
       this._updateFauna(dt); this._updateSmallLife(dt);
       this._updateSky();
-      this.waterMat.uniforms.t.value += dt;
+      if (this.waterMat.uniforms) this.waterMat.uniforms.t.value += dt;
       this._saveTimer += dt;
       if (this._saveTimer > 8) { this._saveTimer = 0; this.save(); }
       const renderT0 = performance.now();

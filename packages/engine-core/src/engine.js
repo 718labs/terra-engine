@@ -242,6 +242,8 @@ export class Engine {
     this.hud?.setAudioState?.(this.audio.state, this.audio.muted);
     this._input(canvas);
     this.resize(); addEventListener("resize", () => this.resize());
+    addEventListener("pageshow", () => this.resize());
+    addEventListener("orientationchange", () => setTimeout(() => this.resize(), 60));
 
     // Restore save (position/time) unless ?reset or explicit ?time=
     this.spawn = world.spawn || { x: 0, z: 300, heading: 0 };
@@ -331,6 +333,12 @@ export class Engine {
     if (android && (mem > 0 && mem <= 4 || cores <= 4))
       return { ...tiers.low, reason: `android mem=${mem} cores=${cores}` };
     if (android || coarse) return { ...tiers.med, reason: android ? "android" : "touch" };
+    // Desktop Safari (Akito's Mac, hc00016): solid green frame. It was
+    // the only path getting high tier — MSAA antialias + DPR 2 + full
+    // vegetation density on ANGLE/Metal. iPhone Safari at med renders
+    // fine, so desktop Safari gets med too (no MSAA, DPR 1.5).
+    if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua))
+      return { ...tiers.med, reason: "safari-desktop" };
     return { ...tiers.high, reason: "desktop" };
   }
   _probeGL() {
@@ -363,13 +371,20 @@ export class Engine {
     try {
       const gl = this.renderer.getContext();
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-      const px = new Uint8Array(4); let white = 0, n = 0;
+      const px = new Uint8Array(4); let white = 0, n = 0; const pts = [];
       for (const [fx, fy] of [[0.5,0.5],[0.25,0.6],[0.75,0.6],[0.5,0.3],[0.5,0.8]]) {
         gl.readPixels(Math.floor(w*fx), Math.floor(h*fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        n++; if (px[0] > 242 && px[1] > 242 && px[2] > 242) white++;
+        n++; pts.push([px[0], px[1], px[2]]);
+        if (px[0] > 242 && px[1] > 242 && px[2] > 242) white++;
       }
-      this._glSample = { white, n };
-      if (white < n) { this._glOk = true; return; } // a real frame rendered
+      // Solid-color frame (desktop Safari green screen, hc00016): every
+      // sample near-identical = nothing real drew. All-zero samples mean
+      // the buffer was already cleared (Safari) — not evidence, ignore.
+      const solid = pts.some(p => p[0] + p[1] + p[2] > 0) &&
+        pts.every(p => Math.abs(p[0]-pts[0][0]) < 6 && Math.abs(p[1]-pts[0][1]) < 6 &&
+                       Math.abs(p[2]-pts[0][2]) < 6);
+      this._glSample = { white, n, solid };
+      if (white < n && !solid) { this._glOk = true; return; } // a real frame rendered
       this._glWhite = (this._glWhite || 0) + 1;
       if (this._glWhite >= 3) this._glStepDown();
     } catch { this._glOk = true; }
